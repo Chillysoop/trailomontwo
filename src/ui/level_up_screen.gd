@@ -86,6 +86,7 @@ func refresh() -> void:
 	_col.add_child(head)
 	var title := Rich.label("[font_size=11][b]%s reached Lv %d![/b][/font_size]" % [info["name"], p["level"]], 8)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Tips.attach(title, func(): return "Every level also adds %d%% Max HP and Attack. Foes grow with the crossing, not with your team, so a team ahead of the trail fights easier battles." % roundi(Leveling.GROWTH_PER_LEVEL * 100.0))
 	head.add_child(title)
 	if crossing.pending_count() > 1:
 		head.add_child(Rich.label("[color=#%s]1 of %d[/color]" % [CreatureCard.MUTED, crossing.pending_count()], 8))

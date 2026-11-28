@@ -21,6 +21,12 @@ func _team(starter: String, size: int, level: int, s: int) -> Expedition:
 			e.gain_xp(id, Leveling.xp_to_next(e.level(id)) - int(e.xp.get(id, 0)))
 		while e.pending_count() > 0:
 			e.choose_level_up(0, true)
+	# Evolve whoever can, like a player would.
+	for i in 3:
+		for id in e.roster.duplicate():
+			var opts := e.evolve_options(id)
+			if not opts.is_empty():
+				e.evolve(id, opts[0])
 	for id in e.roster:
 		e.creature_hp[id] = e.max_hp(id)
 	e.set_crossing(crossing)

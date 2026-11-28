@@ -71,10 +71,22 @@ func test_dust_is_a_share_of_the_species_stats() -> void:
 	check(float(dark["cost"]) > 0.0 and dark["cost_stat"] == "def", "dark costs the opposite stat")
 
 
-func test_foes_grow_a_little_with_team_level() -> void:
+func test_foes_grow_with_the_crossing_not_the_team() -> void:
 	var e := Expedition.new_default(8)
 	e.pending_encounter = {"pack": CombatData.pack_by_id("thornfang_pack"), "scale": 1.2, "guardian": false}
-	check_eq(e.enemy_scale(), 1.2, "level 1 team: route scale only")
+	var at_one := e.enemy_scale()
 	for id in e.roster:
-		e.levels[id] = 5
-	check(e.enemy_scale() > 1.2 and e.enemy_scale() < 1.4, "a level 5 team meets slightly tougher foes")
+		e.levels[id] = 9
+	check_eq(e.enemy_scale(), at_one, "levelling up doesn't make foes tougher")
+	e.set_crossing(5)
+	check(e.enemy_scale() > at_one, "a later crossing does")
+
+
+func test_each_level_adds_hp_and_attack() -> void:
+	var e := Expedition.new_default(8)
+	var id: String = e.roster[0]
+	var hp := e.max_hp(id)
+	var atk := e.stat(id, "atk")
+	e.levels[id] = 6
+	check(e.max_hp(id) > hp * 1.05, "more Max HP")
+	check(e.stat(id, "atk") > atk * 1.05, "more Attack")

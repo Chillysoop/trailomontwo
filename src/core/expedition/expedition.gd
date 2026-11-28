@@ -2372,7 +2372,7 @@ static func _same_goods(cost: Dictionary, fx: Dictionary) -> bool:
 # ---------- creatures and battle lineup ----------
 
 func max_hp(id: String) -> float:
-	return (CombatData.max_hp(id) + float(boosts.get(id, {}).get("hp", 0.0))) * Temperaments.factor(String(tempers.get(id, "")), "hp")
+	return (CombatData.max_hp(id) + float(boosts.get(id, {}).get("hp", 0.0))) * Leveling.growth(level(id)) * Temperaments.factor(String(tempers.get(id, "")), "hp")
 
 
 ## A creature's current stat after level-up boosts ("atk", "def", "spd").
@@ -2382,7 +2382,9 @@ func stat(id: String, key: String) -> float:
 	var t := Temperaments.factor(String(tempers.get(id, "")), key)
 	if key == "spd":
 		return maxf(0.6, (base - b) * t)
-	return maxf(1.0 if key == "atk" else 0.0, (base + b) * t)
+	if key == "atk":
+		return maxf(1.0, (base + b) * Leveling.growth(level(id)) * t)
+	return maxf(0.0, (base + b) * t)
 
 
 ## The move in use for "basic", "passive" or "ultimate".
@@ -2782,22 +2784,37 @@ func make_battle(ambush := false, rng_seed := -1) -> Battle:
 	opts["items"] = [] if is_hunt() else slotted_items()
 	return Battle.create(
 		{"slots": lineup.duplicate(), "hp": creature_hp.duplicate(), "fatigue": fatigue.duplicate(),
-			"kits": kits.duplicate(true), "boosts": boosts.duplicate(true), "tempers": tempers.duplicate()},
+			"kits": kits.duplicate(true), "boosts": boosts.duplicate(true), "tempers": tempers.duplicate(), "growth": _growths()},
 		{"front": pack["front"], "back": pack["back"], "boss": pack.get("boss", ""), "scale": enemy_scale()},
 		opts)
 
 
-## How strong the pending foes are: the route's risk, plus a little for every level your
-## lineup has gained, so a levelled team still gets a real fight.
+func _growths() -> Dictionary:
+	var out := {}
+	for id in roster:
+		out[id] = Leveling.growth(level(id))
+	return out
+
+
+## How strong the pending foes are: the route's risk and the crossing. Foes grow with the
+## level a team usually has by this crossing (expected_level), not with YOUR team, so
+## levelling ahead makes fights easier and falling behind makes them harder.
 func enemy_scale() -> float:
 	var base := float(pending_encounter.get("scale", 1.0))
-	var total := 0
-	var n := 0
-	for cell in lineup:
-		total += level(lineup[cell])
-		n += 1
-	var avg := float(total) / maxf(1.0, float(n))
-	return base * crossing_factor() * (1.0 + LEVEL_SCALE * maxf(0.0, avg - 1.0)) * small_team_factor()
+	var e := expected_level()
+	return base * crossing_factor() * (1.0 + LEVEL_SCALE * (e - 1.0)) * Leveling.growth(roundi(e)) * small_team_factor()
+
+
+## The team's average level that a steady player has reached at this crossing (from bot
+## playtests); past the last crossing it keeps climbing as the guardians come round again.
+const EXPECTED_LEVEL := [4.0, 5.5, 7.0, 9.0, 10.5, 12.0, 14.0, 15.5, 17.0, 18.0, 19.0, 20.0]
+
+
+func expected_level() -> float:
+	var i := maxi(0, crossing_no - 1)
+	if i < EXPECTED_LEVEL.size():
+		return EXPECTED_LEVEL[i]
+	return EXPECTED_LEVEL[-1] + float(i - EXPECTED_LEVEL.size() + 1)
 
 
 ## A caravan that set out with a lone starter meets weaker foes while it builds its team: the

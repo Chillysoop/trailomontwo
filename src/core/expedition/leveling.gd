@@ -34,6 +34,16 @@ const BOOSTS := {
 }
 
 
+## Each level past 1 adds this share to a Trailomon's Max HP and Attack, on top of the
+## level-up pick. Foes grow with the crossing (Expedition.expected_level), not with your
+## team, so a team that has levelled ahead of the trail really is stronger.
+const GROWTH_PER_LEVEL := 0.02
+
+
+static func growth(level: int) -> float:
+	return 1.0 + GROWTH_PER_LEVEL * float(maxi(0, level - 1))
+
+
 ## Experience needed to go from `level` to the next one.
 static func xp_to_next(level: int) -> int:
 	return 30 + 20 * (level - 1)

@@ -95,6 +95,11 @@ static func create(player: Dictionary, enemy: Dictionary, opts := {}) -> Battle:
 		f.atk = maxf(1.0, f.atk + float(boost.get("atk", 0.0)))
 		f.def = maxf(0.0, f.def + float(boost.get("def", 0.0)))
 		f.spd = maxf(0.6, f.spd - float(boost.get("spd", 0.0)))
+		# Every level makes a Trailomon a little tougher and harder-hitting (Leveling.growth).
+		var grow := float(player.get("growth", {}).get(id, 1.0))
+		f.max_hp *= grow
+		f.hp = f.max_hp
+		f.atk *= grow
 		var temper := String(player.get("tempers", {}).get(id, ""))
 		if temper != "":
 			f.max_hp *= Temperaments.factor(temper, "hp")
