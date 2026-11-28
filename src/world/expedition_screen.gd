@@ -322,7 +322,7 @@ func _pick(seg: Dictionary) -> void:
 		var to_goal := crossing.map.shortest_days(seg["to"], crossing.map.goal)
 		var eta := crossing.day + int(f["days"]) + maxi(0, to_goal)
 		var left := crossing.frost_day - eta
-		lines.append("{i:frost} Westwatch by day %d at the soonest. Frost on day %d%s" % [eta, crossing.frost_day,
+		lines.append("{i:frost} %s by day %d at the soonest. Frost on day %d%s" % [crossing.map.name_of(crossing.map.goal), eta, crossing.frost_day,
 			(" [color=#ff8a7a](too late)[/color]" if left < 0 else (" [color=#f0d27a](cutting it close)[/color]" if left < Expedition.LATE_DAYS else ""))])
 	var wear := "{i:wagon} wear %d -> %d" % [roundi(crossing.wagon.wear), mini(100, roundi(f["wear_after"]))]
 	if f["wear_after"] >= Wagon.WARN_WEAR:

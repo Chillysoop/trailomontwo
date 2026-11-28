@@ -170,7 +170,7 @@ const ENTRIES := {
 	"up_float_tanks": {"name": "Float tanks", "icon": "up_float_tanks", "text": "A wagon upgrade: +3 on every Float check. See {k:inventor}."},
 	"up_brass_horn": {"name": "Brass horn", "icon": "up_brass_horn", "text": "A wagon upgrade: wild packs jump you 40% less often. See {k:inventor}."},
 	"up_lantern_mast": {"name": "Lantern mast", "icon": "up_lantern_mast", "text": "A wagon upgrade: see one stop further through the fog. See {k:inventor}."},
-	"toll": {"name": "Toll road", "icon": "toll", "text": "The long way around the guardian: costs coins and 2 days, but no fight. See {k:finale}."},
+	"toll": {"name": "Toll road", "icon": "toll", "text": "The long way around the guardian: costs coins and 2 days, but no fight. Short of coins? Pay what you have and work off the rest, a day per 12 coins. See {k:finale}."},
 	"rapids": {"name": "The rapids", "icon": "rapids", "text": "A wild ride past the guardian: a Float check helped by Steady and Scout Trailomon. A wreck loses supplies and starts the fight badly. See {k:finale}."},
 	"finale": {"name": "The guardian road", "icon": "ultimate",
 		"text": "On the last road the guardian blocks the way. Fight it, pay the {i:toll} toll road around (coins and 2 days), or {i:rapids} run the rapids (a Float check: a wreck means the fight starts badly). Beating the guardian scores the most on arrival."},

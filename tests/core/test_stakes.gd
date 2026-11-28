@@ -101,11 +101,26 @@ func test_toll_road_skips_the_guardian_for_coins_and_days() -> void:
 	check_eq(e.finale, "toll")
 
 
-func test_toll_needs_the_coins() -> void:
+func test_short_of_coins_you_work_off_the_toll() -> void:
 	var e := _at_guardian()
-	e.coins = 0
-	check(e.resolve_encounter("toll").is_empty(), "can't pay")
-	check(not e.pending_encounter.is_empty(), "still blocked")
+	e.coins = 6
+	e.provisions = 200.0
+	e.water = 200.0
+	var day := e.day
+	var r := e.resolve_encounter("toll")
+	check(not r["fight"], "no fight")
+	check_eq(e.coins, 0, "pays what it has")
+	check(e.day > day + Expedition.FINALE_TOLL_DAYS, "and works off the rest in days")
+	check(e.pending_encounter.is_empty(), "past the guardian")
+
+
+func test_each_guardian_loss_wears_it_down() -> void:
+	var e := _at_guardian()
+	var fresh := e.enemy_scale()
+	e.guardian_losses = 2
+	check(e.enemy_scale() < fresh * 0.9, "weaker after two losses")
+	e.guardian_losses = 20
+	check(e.enemy_scale() >= fresh * (1.0 - Expedition.GUARDIAN_WEAR * Expedition.GUARDIAN_WEAR_MAX) - 0.001, "but only so far")
 
 
 func test_wrecked_rapids_means_a_fight() -> void:

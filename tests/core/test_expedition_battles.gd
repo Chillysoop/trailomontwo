@@ -158,7 +158,8 @@ func test_losing_to_the_guardian_sends_the_caravan_back() -> void:
 	check_eq(e.state, Expedition.State.AT_JUNCTION, "not arrived after losing")
 	check_eq(e.at, "thornmarsh", "back at the stop it came from")
 	check(not e.guardian_faced, "the guardian waits for another try")
-	check(lines[-1].contains("falls back"), "says so: " + lines[-1])
+	check(lines.any(func(l): return l.contains("falls back")), "says so")
+	check(lines.any(func(l): return l.contains("weaker")), "and that it is worn down")
 	e.rest()
 	check(e.start_trip(_seg("thornmarsh", "westwatch")), "can try again")
 	while e.step_day():
