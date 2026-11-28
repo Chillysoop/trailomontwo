@@ -124,3 +124,30 @@ func test_retrying_a_failed_crossing_keeps_the_teams_experience() -> void:
 	check_eq(again.level(id), lv, "levels kept")
 	check(again.level(id) > 1, "it did level")
 	check_eq(again.item_count("rally_horn"), Expedition.new_default(3).item_count("rally_horn"), "items as the crossing began")
+
+
+func test_retrying_keeps_an_evolution_made_on_the_attempt() -> void:
+	var e := Expedition.new_game("mossmole", 3)
+	e.nicknames["mossmole"] = "Pebble"
+	var start := SaveGame.caravan(e)
+	while e.level("mossmole") < Species.evolve_level("mossmole"):
+		e.gain_xp("mossmole", Leveling.xp_to_next(e.level("mossmole")))
+	var lv := e.level("mossmole")
+	check(e.evolve("mossmole", "mossbrock") != "", "it evolved")
+	var again := SaveGame.next_crossing(SaveGame.retry_caravan(start, e), -1, 1)
+	check(again.roster.has("mossbrock"), "the evolved form comes back")
+	check(not again.roster.has("mossmole"), "not the old form")
+	check_eq(again.level("mossbrock"), lv, "with its level")
+	check_eq(String(again.nicknames.get("mossbrock", "")), "Pebble", "and its name")
+	check(again.lineup.values().has("mossbrock"), "in the lineup")
+
+
+func test_retrying_keeps_the_trailomon_caught_on_the_attempt() -> void:
+	var e := Expedition.new_game("crayhopper", 4)
+	var start := SaveGame.caravan(e)
+	e.pending_recruit = "thornfang"
+	e.recruit()
+	check(e.roster.has("thornfang"), "caught")
+	var again := SaveGame.next_crossing(SaveGame.retry_caravan(start, e), -1, 1)
+	check(again.roster.has("thornfang"), "the catch is still with the team")
+	check(again.roster.has("crayhopper"), "and the starter")

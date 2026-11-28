@@ -79,7 +79,7 @@ const BASE_KITS := {
 		"basic": "frost_sting", "passive": "brittle", "ultimate": "frost_burst"},
 	"plateflit": {"role": "Guard", "hp": 360, "atk": 24, "def": 38, "spd": 2.0,
 		"basic": "wing_bash", "passive": "glide", "ultimate": "wing_gust"},
-	"hollowstag": {"role": "Boss", "hp": 900, "atk": 34, "def": 35, "spd": 2.2,
+	"hollowstag": {"role": "Boss", "hp": 820, "atk": 32, "def": 35, "spd": 2.2,
 		"basic": "antler_gore", "passive": "ancient_bark", "ultimate": "antler_storm",
 		"ult_per_attack": 10.0, "ult_per_hit": 0.6},
 }
@@ -351,7 +351,7 @@ const PACKS := [
 ## The guardian that waits on the last stretch to Westwatch.
 const GUARDIAN := {"id": "hollow_stag", "title": "The Hollow Stag", "terrains": [], "min_risk": 1, "boss": "hollowstag",
 	"text": "The trail goes silent. A huge stag with hollow, glowing antlers steps out ahead, its pack fanning out around it.",
-	"front": ["thornfang", "cairnram", "thornfang"], "back": ["lianetail", "frostsnip", "lianetail"]}
+	"front": ["thornfang", "cairnram", "thornfang"], "back": ["lianetail", "acornet", "lianetail"]}
 
 ## Each crossing has its own guardian; after the last one they come round again, stronger.
 const GUARDIANS := [

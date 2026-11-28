@@ -313,7 +313,7 @@ func _pick(seg: Dictionary) -> void:
 	match f["hauling"]:
 		Hauling.Result.NORMAL: haul += "[color=#9fe0a0]OK[/color]"
 		Hauling.Result.PUSH: haul += "[color=#f0d27a]{k:push|PUSHING}[/color]"
-		Hauling.Result.BLOCKED: haul += bad % "TOO HEAVY"
+		Hauling.Result.BLOCKED: haul += bad % "TOO HEAVY" + "\n" + _too_heavy_tip()
 	lines.append(haul)
 	var notes := _road_notes(seg)
 	if notes != "":
@@ -335,7 +335,25 @@ func _pick(seg: Dictionary) -> void:
 	elif f["stranded"]:
 		_go.text = "The axle is broken. Repair the wagon first"
 	else:
-		_go.text = "Too heavy to travel this way"
+		_go.text = "Too heavy for this road"
+
+
+## What a player can do about a road the wagon can't be pulled up.
+func _too_heavy_tip() -> String:
+	var tips: Array[String] = []
+	var tired := false
+	for id in crossing.haulers:
+		if float(crossing.fatigue.get(id, 0.0)) >= 20.0 or not crossing.conscious(id):
+			tired = true
+	if tired:
+		tips.append("rest so tired haulers recover")
+	for id in crossing.roster:
+		if crossing.can_haul(id) and not crossing.haulers.has(id) and crossing.conscious(id):
+			tips.append("harness another hauler (Wagon tab)")
+			break
+	tips.append("carry less")
+	tips.append("or pick a flatter road")
+	return "[color=#f0d27a]Try: %s.[/color]" % ", ".join(tips)
 
 
 ## Special things about a road: a river to cross (with or without a ferry), a rough track.
@@ -1209,7 +1227,8 @@ func _refresh_hud() -> void:
 	_ration_btn.icon = Rich.icon_tex(TrailLife.ration(crossing.rations)["icon"])
 	if _comp_btn != null:
 		var n := crossing.pending_count()
-		_comp_btn.text = "Companions (%d level up%s!)" % [n, "" if n == 1 else "s"] if n > 0 else "Companions"
+		# Short, so the top bar never pushes its last buttons off screen.
+		_comp_btn.text = "Companions (%d!)" % n if n > 0 else "Companions"
 	_save()
 
 
@@ -1234,7 +1253,7 @@ func _show_end(won: bool) -> void:
 			body.text += "\nHardcore: this caravan is gone for good."
 			again.text = "New hardcore caravan"
 		else:
-			body.text += "\nTrying again starts this crossing over with fresh supplies.\nYour team keeps the experience it earned."
+			body.text += "\nTrying again starts this crossing over with fresh supplies.\nYour team keeps the experience it earned and every Trailomon it caught."
 			again.text = "Try this crossing again"
 	_save()
 	(_end.find_child("Again", true, false) as Button).grab_focus.call_deferred()
@@ -1315,7 +1334,9 @@ func _build_ui() -> void:
 	var comp := _button("Companions", 8)
 	comp.focus_mode = Control.FOCUS_NONE
 	comp.pressed.connect(_open_companions)
-	Tips.attach(comp, func(): return "Your team: stats, moves and memory slots, plus the Trailomon in storage. Travel pauses while it's open.")
+	Tips.attach(comp, func():
+		var n := crossing.pending_count()
+		return ("[b]%d level up%s waiting to be picked.[/b]\n" % [n, "" if n == 1 else "s"] if n > 0 else "") + "Your team: stats, moves and memory slots, plus the Trailomon in storage. Travel pauses while it's open.")
 	row.add_child(comp)
 	_comp_btn = comp
 	var guide := _button("Guide", 8)
