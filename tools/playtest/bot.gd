@@ -273,10 +273,14 @@ func _junction_tick(c: Expedition) -> void:
 					added = true
 					break
 			if not added:
-				_say("Can't set off (%s), resting" % go.text)
+				var f := c.forecast(seg)
+				var awake := c.haulers.filter(func(h): return c.conscious(h))
+				_say("Can't set off (%s), resting. needs %d, pull %d, load %d, haulers %s awake %s, terrain %.2f" % [go.text, f["demand"], f["available"], c.load_weight(), c.haulers, awake, float(seg["terrain_factor"])])
 				exp.call("_do_rest")
 		else:
-			_say("Can't set off (%s), resting" % go.text)
+			var f := c.forecast(seg)
+			var awake := c.haulers.filter(func(h): return c.conscious(h))
+			_say("Can't set off (%s), resting. needs %d, pull %d, load %d, haulers %s awake %s, terrain %.2f" % [go.text, f["demand"], f["available"], c.load_weight(), c.haulers, awake, float(seg["terrain_factor"])])
 			exp.call("_do_rest")
 		if not c.pending_event.is_empty():
 			return

@@ -989,7 +989,16 @@ func spend_day(travelling := false) -> String:
 	if health <= 0:
 		health = 0
 		state = State.FAILED
-		fail_reason = "Your traveller ran out of food and water." if notes.has("not enough food") or notes.has("not enough water") else "Your traveller couldn't go on."
+		var hungry := notes.has("not enough food")
+		var thirsty := notes.has("not enough water")
+		if hungry and thirsty:
+			fail_reason = "Your traveller ran out of food and water."
+		elif thirsty:
+			fail_reason = "Your traveller ran out of water."
+		elif hungry:
+			fail_reason = "Your traveller ran out of food."
+		else:
+			fail_reason = "Your traveller couldn't go on."
 	if state != State.FAILED:
 		var hatched := _tend_eggs()
 		if hatched != "":

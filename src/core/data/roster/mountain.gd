@@ -94,7 +94,7 @@ const KITS := {
 		"basic": "slate_peck", "passive": "carrion_eye", "ultimate": "rock_dive"},
 	"quarrytusk": {"role": "Guard", "hp": 470, "atk": 28, "def": 42, "spd": 2.3,
 		"basic": "tusk_shove", "passive": "quarry_hide", "ultimate": "quarry_quake"},
-	"cragkid": {"role": "Bruiser", "hp": 360, "atk": 29, "def": 26, "spd": 2.0,
+	"cragkid": {"role": "Bruiser", "hp": 400, "atk": 30, "def": 28, "spd": 2.0,
 		"basic": "crag_butt", "passive": "sure_footed", "ultimate": "rockfall"},
 	"basaltortle": {"role": "Guard", "hp": 520, "atk": 26, "def": 46, "spd": 2.4,
 		"basic": "basalt_slam", "passive": "cooled_rock", "ultimate": "magma_crack"},

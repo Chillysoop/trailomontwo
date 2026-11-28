@@ -152,7 +152,7 @@ func _enter_lineup() -> void:
 	_combat_bar.visible = false
 	_stats_panel.visible = false
 	_after.visible = false
-	_log.text = "Ambushed! Your team will be slow to react." if ambush else "Click a creature, then a cell to move it. Hover anything for details."
+	_log.text = "Ambushed! Your team will be slow to react." if ambush else "Foes must get through your front row first: sturdy Guards in front, Strikers behind."
 	_refresh_lineup()
 	_fight.grab_focus.call_deferred()
 
@@ -187,11 +187,7 @@ func _refresh_lineup() -> void:
 		_add_unit(pack["boss"], Formation.BOSS_FEET, true, _foe_card.bind(pack["boss"], scale, true))
 	_enc_title.text = pack["title"] + ("  (ambush!)" if ambush else "")
 	_item_slots.visible = not _hunting
-	var strength := "weak" if scale < 1.1 else ("tough" if scale >= 1.4 else ("strong" if scale >= 1.25 else "ordinary"))
-	var risk_icons: int = {"weak": 0, "ordinary": 1, "strong": 2, "tough": 3}[strength]
-	Rich.set_text(_enc_text, "%sFoes look %s.%s%s" % ["{i:risk}".repeat(maxi(1, risk_icons)), strength,
-		" {k:role_boss|Boss} is safe until its pack falls." if String(pack.get("boss", "")) != "" else "",
-		" You were caught in an {k:ambush}." if ambush else ""])
+	_show_read()
 	var mine: Array = []
 	for cell in crossing.lineup:
 		if crossing.conscious(crossing.lineup[cell]):
@@ -217,6 +213,73 @@ func _refresh_lineup() -> void:
 	_bench_btn.visible = _selected != "" and crossing.lineup_cell(_selected) != null
 	_show_info()
 	_grid.queue_redraw()
+
+
+# ---------- reading the fight ----------
+
+## Quick practice fights with the lineup and battle items as they stand, one per frame, so
+## the encounter card can say how the fight looks for THIS team (not just how big the foes are).
+const READ_RUNS := 6
+var _read_key := ""
+var _read_wins := 0
+var _read_done := 0
+
+
+func _read_step() -> void:
+	if _hunting or practice or crossing == null or crossing.pending_encounter.is_empty():
+		return
+	var key := str(crossing.lineup) + str(crossing.item_slots) + str(crossing.creature_hp)
+	if key != _read_key:
+		_read_key = key
+		_read_wins = 0
+		_read_done = 0
+		_show_read()
+		return
+	if _read_done >= READ_RUNS:
+		return
+	var b := crossing.make_battle(ambush, 7919 * (_read_done + 1))
+	b.run_to_end()
+	if b.outcome == Battle.Outcome.VICTORY:
+		_read_wins += 1
+	_read_done += 1
+	if _read_done == READ_RUNS:
+		_show_read()
+
+
+func _show_read() -> void:
+	if _hunting:
+		return
+	var pack := _pack()
+	var tail := (" {k:role_boss|Boss} is safe until its pack falls." if String(pack.get("boss", "")) != "" else "") \
+		+ (" You were caught in an {k:ambush}." if ambush else "")
+	var head := ""
+	if practice:
+		var scale := crossing.enemy_scale()
+		var strength := "weak" if scale < 1.1 else ("tough" if scale >= 1.4 else ("strong" if scale >= 1.25 else "ordinary"))
+		head = "{i:risk}Foes look %s." % strength
+	elif _read_done < READ_RUNS:
+		head = "{i:risk}Sizing them up..."
+	else:
+		var look := fight_look(_read_wins, READ_RUNS)
+		head = "%sThis fight looks %s." % ["{i:risk}".repeat(int(look["icons"])), look["word"]]
+		var scout := crossing.best_helper("scout")
+		if scout != "":
+			head += " %s reckons you'd win about %d in %d." % [crossing.display_name(scout), _read_wins, READ_RUNS]
+		elif _read_wins <= READ_RUNS / 2:
+			head += " Try another lineup, a battle item, or rest first."
+	Rich.set_text(_enc_text, head + tail)
+
+
+## How a fight looks from `wins` of `runs` quick practice fights.
+static func fight_look(wins: int, runs: int) -> Dictionary:
+	var odds := float(wins) / maxf(1.0, float(runs))
+	if odds >= 0.8:
+		return {"word": "in your favor", "icons": 1}
+	if odds >= 0.5:
+		return {"word": "close", "icons": 2}
+	if odds > 0.0:
+		return {"word": "dangerous", "icons": 3}
+	return {"word": "grim", "icons": 3}
 
 
 func _add_unit(id: String, feet: Vector2, enemy: bool, tip: Variant = null) -> Dictionary:
@@ -459,6 +522,9 @@ func _start_combat() -> void:
 
 
 func _process(delta: float) -> void:
+	if phase == Phase.LINEUP:
+		_read_step()
+		return
 	if phase != Phase.COMBAT or battle == null:
 		return
 	if not paused:

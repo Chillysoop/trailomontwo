@@ -118,18 +118,21 @@ static func caravan(e: Expedition) -> Dictionary:
 # ---------- crossings ----------
 
 ## What a team keeps when a failed crossing is tried again: the experience and growth it
-## earned on the way. Supplies, wagon, items and recruits go back to how the crossing began.
+## earned on the way, including the Trailomon it caught, hatched or evolved (in a game about
+## catching them, losing your catches to a retry stings more than it teaches). Supplies,
+## wagon, coins and battle items go back to how the crossing began.
 const GROWTH := ["levels", "xp", "kits", "boosts", "known", "pending_levels", "memory",
-	"techniques", "light_dust", "dark_dust", "dust_used"]
+	"techniques", "light_dust", "dark_dust", "dust_used",
+	"roster", "stored", "lineup", "nicknames", "tempers", "quirks", "glints", "caught", "encountered", "met_in", "lead"]
 
 ## The caravan for retrying a failed crossing: as it set out, plus the growth from the attempt.
 static func retry_caravan(start: Dictionary, failed: Expedition) -> Dictionary:
 	var out := start.duplicate(true)
 	var now := caravan(failed)
-	var owned: Array = Array(start.get("roster", [])) + Array(start.get("stored", []))
 	for k in GROWTH:
 		if now.has(k):
 			out[k] = now[k]
+	var owned: Array = Array(out.get("roster", [])) + Array(out.get("stored", []))
 	var waiting := []
 	for p in out.get("pending_levels", []):
 		if owned.has(p["id"]):

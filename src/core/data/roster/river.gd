@@ -109,7 +109,7 @@ const KITS := {
 		"basic": "koi_shimmer", "passive": "koi_luck", "ultimate": "koi_tide"},
 	"inkstrix": {"role": "Striker", "hp": 340, "atk": 36, "def": 16, "spd": 1.6,
 		"basic": "ink_lance", "passive": "night_drain", "ultimate": "black_tide"},
-	"crayhopper": {"role": "Striker", "hp": 260, "atk": 29, "def": 14, "spd": 1.6,
+	"crayhopper": {"role": "Striker", "hp": 300, "atk": 29, "def": 18, "spd": 1.6,
 		"basic": "claw_snip", "passive": "brook_sip", "ultimate": "pinch_leap"},
 	"pincerfrog": {"role": "Striker", "hp": 310, "atk": 32, "def": 18, "spd": 1.6,
 		"basic": "pincer_lash", "passive": "frog_drink", "ultimate": "pincer_leap"},
