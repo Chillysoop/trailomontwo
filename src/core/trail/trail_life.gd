@@ -118,12 +118,17 @@ static func weather_tip(id: String) -> String:
 	if w.has("wear"):
 		fx.append("+%d {i:wagon} wear" % int(w["wear"]))
 	if w.has("fatigue"):
-		fx.append("+%d {i:tired}" % int(w["fatigue"]))
+		fx.append("%+d {i:tired}" % int(w["fatigue"]))
+	if w.has("health"):
+		fx.append("%+d {i:health} a day" % int(w["health"]))
 	if w.has("ambush"):
 		fx.append("more {i:risk} ambushes")
 	var fav: String = w["favours"]
-	return "{i:%s} [b]%s[/b]\n%s\n{i:%s} %s Trailomon help better (+1 rank)" % [w["icon"], w["name"],
-		"  ".join(fx) if not fx.is_empty() else "Fair travelling weather.", Glossary.habitat_id(fav), fav]
+	var head := "{i:%s} [b]%s[/b]\n%s" % [w["icon"], w["name"], "  ".join(fx) if not fx.is_empty() else "Fair travelling weather."]
+	# Dust weather (ashfall, shimmer) favours no habitat.
+	if fav == "":
+		return head
+	return head + "\n{i:%s} %s Trailomon help better (+1 rank)" % [Glossary.habitat_id(fav), fav]
 
 
 static func pace_tip(id: String) -> String:

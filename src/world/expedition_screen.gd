@@ -1218,25 +1218,47 @@ func _do_repair() -> void:
 
 func _refresh_hud() -> void:
 	var w := TrailLife.weather(crossing.weather)
-	Rich.set_text(_hud, "{i:%s} {i:day}%d   {i:food}%d[color=#c8bca8]/%.0fd[/color]   {i:water}%d[color=#c8bca8]/%.0fd[/color]   {i:coins}%d   {i:weight}%d   {i:haul}%d   {i:wagon}%d%%" % [
-		w["icon"], crossing.day, roundi(crossing.provisions), floorf(crossing.days_of(crossing.provisions, crossing.daily_provisions())),
-		roundi(crossing.water), floorf(crossing.days_of(crossing.water, crossing.daily_water())), crossing.coins, roundi(crossing.load_weight()), roundi(crossing.hauling_available()), crossing.wagon.integrity])
+	var food_days := floorf(crossing.days_of(crossing.provisions, crossing.daily_provisions()))
+	var water_days := floorf(crossing.days_of(crossing.water, crossing.daily_water()))
+	Rich.set_text(_hud, "{i:%s} {i:day}%d  {i:food}%s  {i:water}%s  {i:coins}%d  {i:weight}%d  {i:haul}%d  {i:wagon}%s" % [
+		w["icon"], crossing.day, _supply_text(crossing.provisions, food_days), _supply_text(crossing.water, water_days),
+		crossing.coins, roundi(crossing.load_weight()), roundi(crossing.hauling_available()),
+		_warn_text("%d%%" % crossing.wagon.integrity, crossing.wagon.integrity <= 25, crossing.wagon.integrity <= 50)])
 	var band := Camp.band(crossing.morale)
-	var hp := ("[color=#%s]{i:morale}%d[/color]  " % [band[3], crossing.morale]) + (("{i:health}[color=#ff8a7a]%d[/color]" if crossing.health < 50 else "{i:health}%d") % crossing.health)
+	var hp := ("[color=#%s]{i:morale}%d[/color] " % [band[3], crossing.morale]) + (("{i:health}[color=#ff8a7a]%d[/color]" if crossing.health < 50 else "{i:health}%d") % crossing.health)
 	if crossing.fever_days > 0:
 		hp = "{i:fever}" + hp
 	if crossing.frost_day > 0:
 		var left := crossing.frost_left()
 		var col := "ff8a7a" if left <= 0 else ("f0d27a" if left <= Expedition.LATE_DAYS else "e8dcc0")
-		hp = ("[color=#%s]{i:frost}%s[/color]  " % [col, "FROST" if left <= 0 else "%dd" % left]) + hp
+		hp = ("[color=#%s]{i:frost}%s[/color] " % [col, "!" if left <= 0 else "%dd" % left]) + hp
 	Rich.set_text(_hud_health, hp)
 	_pace_btn.icon = Rich.icon_tex(TrailLife.pace(crossing.pace)["icon"])
 	_ration_btn.icon = Rich.icon_tex(TrailLife.ration(crossing.rations)["icon"])
 	if _comp_btn != null:
 		var n := crossing.pending_count()
 		# Short, so the top bar never pushes its last buttons off screen.
-		_comp_btn.text = "Companions (%d!)" % n if n > 0 else "Companions"
+		_comp_btn.text = "Companions %d!" % n if n > 0 else "Companions"
 	_save()
+
+
+## Supplies on the top bar: the amount, then how many days it lasts. Yellow when it won't
+## last LOW_DAYS days, red when it's nearly gone, so the numbers that end a crossing stand out.
+const LOW_DAYS := 5.0
+const DIRE_DAYS := 2.0
+
+
+func _supply_text(amount: float, days: float) -> String:
+	return _warn_text("%d[color=#c8bca8]/%.0fd[/color]" % [roundi(amount), days], days <= DIRE_DAYS, days <= LOW_DAYS,
+		"%d/%.0fd" % [roundi(amount), days])
+
+
+static func _warn_text(text: String, dire: bool, low: bool, plain := "") -> String:
+	if dire:
+		return "[color=#ff8a7a]%s[/color]" % (plain if plain != "" else text)
+	if low:
+		return "[color=#f0d27a]%s[/color]" % (plain if plain != "" else text)
+	return text
 
 
 func _show_end(won: bool) -> void:
@@ -1312,13 +1334,20 @@ func _build_ui() -> void:
 	bar.size = Vector2(628, 20)
 	bar.add_theme_stylebox_override("panel", PreviewHud.box())
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
 	bar.add_child(row)
 	_hud = Rich.label("", 9)
 	_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_hud)
 	_hud_health = Rich.label("", 9)
 	row.add_child(_hud_health)
-	Tips.attach(_hud_health, func(): return "{i:morale} [b]Morale %d[/b]: %s\n{k:morale}" % [crossing.morale, Camp.band(crossing.morale)[2]])
+	Tips.attach(_hud_health, func():
+		var frost := ""
+		if crossing.frost_day > 0:
+			var left := crossing.frost_left()
+			frost = "{i:frost} [b]%s[/b]\n%s\n\n" % ["The frost is here" if left <= 0 else "Frost in %d day%s" % [left, "" if left == 1 else "s"], Glossary.text("frost")]
+		return frost + "{i:morale} [b]Morale %d[/b]: %s\n{k:morale}\n\n{i:health} [b]Health %d[/b]: your traveller. At 0 the crossing fails." % [
+			crossing.morale, Camp.band(crossing.morale)[2], crossing.health])
 	_pace_btn = _button("", 8)
 	_pace_btn.focus_mode = Control.FOCUS_NONE
 	_pace_btn.pressed.connect(func():
@@ -1346,10 +1375,10 @@ func _build_ui() -> void:
 		return ("[b]%d level up%s waiting to be picked.[/b]\n" % [n, "" if n == 1 else "s"] if n > 0 else "") + "Your team: stats, moves and memory slots, plus the Trailomon in storage. Travel pauses while it's open.")
 	row.add_child(comp)
 	_comp_btn = comp
-	var guide := _button("Guide", 8)
+	var guide := _button("?", 8)
 	guide.focus_mode = Control.FOCUS_NONE
 	guide.pressed.connect(_open_guide)
-	Tips.attach(guide, func(): return "How to play: the goal, food and water, roads and growing your team. Travel pauses while it's open.")
+	Tips.attach(guide, func(): return "[b]Guide[/b]\nHow to play: the goal, food and water, roads and growing your team. Travel pauses while it's open.")
 	row.add_child(guide)
 	var speaker := _button("", 8)
 	speaker.icon = Rich.icon_tex("sound_off" if Sound.muted else "sound_on")

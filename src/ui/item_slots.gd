@@ -9,6 +9,8 @@ signal changed
 const SLOT := Vector2(22, 22)
 
 var crossing: Expedition
+## Icon instead of the "Battle items" words, for tight rows.
+var compact := false
 var _picker: Control
 
 
@@ -22,7 +24,9 @@ func refresh() -> void:
 		c.queue_free()
 	if crossing == null:
 		return
-	var head := Rich.label("{ik:battle_items}", 8)
+	var head := Rich.label("{i:item_slot}" if compact else "{ik:battle_items}", 8)
+	if compact:
+		Tips.attach(head, func(): return "{ik:battle_items}\n" + Glossary.text("battle_items"))
 	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	add_child(head)
 	for i in BattleItems.SLOTS:

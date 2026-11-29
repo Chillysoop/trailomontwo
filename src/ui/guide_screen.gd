@@ -32,7 +32,7 @@ static func pages(e: Expedition) -> Array:
 			+ "Pick a road at each stop and watch the caravan travel day by day. On the last road a [b]guardian[/b] blocks the way. Beat it to finish the crossing.\n\n"
 			+ "Lose to the guardian and your caravan falls back to the last stop. Rest, rethink your team and try again, but every extra day costs supplies."],
 		["{i:food} Food and water",
-			"Every day on the road eats {i:food} food and {i:water} water. [b]If both run out, the crossing fails.[/b]\n\n"
+			"Every day on the road eats {i:food} food and {i:water} water. [b]If either one runs out, your traveller weakens fast and the crossing fails.[/b]\n\n"
 			+ "Buy more in the {i:trade} [b]Trade[/b] tab at a stop before you set off. Your purse of {i:coins} coins is small, so spend it on supplies first and extras later.\n\n"
 			+ "Resting heals your team but costs a day of food too."],
 		["{i:risk} Roads and fights",

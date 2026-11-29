@@ -1978,9 +1978,6 @@ func apply_fx(fx: Dictionary, helper := "", terrain := "Forest") -> Array:
 		var wild := wild_for(terrain)
 		if not wild.is_empty():
 			pending_recruit = Species.pick_weighted(wild, life_rng)
-
-
-			pending_recruit = wild[life_rng.randi_range(0, wild.size() - 1)]
 			meet(pending_recruit)
 			d.append({"icon": "ev_wildlife", "amount": 0, "who": pending_recruit, "label": "wants to join"})
 	if fx.get("battle", "") == "rival" and state == State.TRAVELLING:
@@ -2456,7 +2453,8 @@ func choose_level_up(option: int, keep_in_memory := false) -> String:
 		var b: Dictionary = boosts.get(id, {})
 		b[o["stat"]] = float(b.get(o["stat"], 0.0)) + float(o["amount"])
 		boosts[id] = b
-		if o["stat"] == "hp":
+		# A knocked-out Trailomon stays down: more max health doesn't wake it.
+		if o["stat"] == "hp" and float(creature_hp.get(id, 0.0)) > 0.0:
 			creature_hp[id] = float(creature_hp.get(id, 0.0)) + float(o["amount"])
 		return "%s grew: %s (%s)." % [name, Leveling.boost_text(o["stat"], o["amount"]), Leveling.RARITY_NAMES[o["rarity"]]]
 	return _learn(id, String(o["move"]), keep_in_memory)
@@ -2561,7 +2559,7 @@ func evolve(id: String, to: String) -> String:
 		var i: int = list.find(id)
 		if i >= 0:
 			list[i] = to
-	for d in [fatigue, levels, xp, kits, boosts, known, memory, dust_used, nicknames, tempers, quirks, glints]:
+	for d in [fatigue, levels, xp, kits, boosts, known, memory, dust_used, nicknames, tempers, quirks, glints, ailments]:
 		if d.has(id):
 			d[to] = d[id]
 			d.erase(id)
@@ -2571,6 +2569,8 @@ func evolve(id: String, to: String) -> String:
 	for p in pending_levels:
 		if p["id"] == id:
 			p["id"] = to
+	if lead == id:
+		lead = to
 	if creature_hp.has(id):
 		creature_hp.erase(id)
 		creature_hp[to] = max_hp(to) * share
@@ -2921,8 +2921,11 @@ func finish_battle(battle: Battle) -> Array[String]:
 	pending_glint = false
 	match outcome:
 		Battle.Outcome.VICTORY:
-			provisions += VICTORY_FOOD
-			water += VICTORY_WATER
+			# Only what the wagon has room for (it used to push the load over the limit).
+			var got_food := floorf(room_for("food", VICTORY_FOOD))
+			provisions += got_food
+			var got_water := floorf(room_for("water", VICTORY_WATER))
+			water += got_water
 			if guardian:
 				finale = "fight"
 				note("ultimate", "Beat %s." % String(pack.get("title", "the guardian")))
@@ -2931,7 +2934,10 @@ func finish_battle(battle: Battle) -> Array[String]:
 			if guardian and gid != "" and not seals.has(gid):
 				seals.append(gid)
 				lines.append("{i:seal_%s} You earn the %s." % [gid, seal_name(gid)])
-			lines.append("You gather what they left behind: +%d food, +%d water." % [VICTORY_FOOD, VICTORY_WATER])
+			if got_food + got_water > 0.0:
+				lines.append("You gather what they left behind: +%d food, +%d water." % [got_food, got_water])
+			else:
+				lines.append("They left food and water behind, but the wagon is full.")
 			change_morale(Camp.ON["win"] * (2 if guardian else 1))
 			if battle != null:
 				quirk_moment("win", battle.side_fighters(Formation.Side.PLAYER).map(func(f): return f.species))
@@ -3350,7 +3356,7 @@ func use_dust(id: String, kind: String, stat: String) -> String:
 	if float(o["cost"]) > 0.0:
 		b[o["cost_stat"]] = float(b.get(o["cost_stat"], 0.0)) - float(o["cost"])
 	boosts[id] = b
-	if stat == "hp":
+	if stat == "hp" and float(creature_hp.get(id, 0.0)) > 0.0:
 		creature_hp[id] = float(creature_hp.get(id, 0.0)) + float(o["amount"])
 	creature_hp[id] = minf(float(creature_hp.get(id, 0.0)), max_hp(id))
 	if kind == "dark":
