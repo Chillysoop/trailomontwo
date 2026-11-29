@@ -860,8 +860,8 @@ func hauling_available() -> float:
 	for id in haulers:
 		if conscious(id):
 			strengths.append(hauler_strength(id))
-	# The crew pulls on their own when the Trailomon haulers can't do better.
-	var total := maxf(Wagon.BASE_PULL, Hauling.available(strengths))
+	# The crew always pulls; harnessed Trailomon add their strength on top.
+	var total := Wagon.BASE_PULL + Hauling.available(strengths)
 	return total * (Wagon.HARNESS_PENALTY if wagon.broken == Wagon.Part.HARNESS else 1.0)
 
 
@@ -2297,10 +2297,25 @@ func sell_back(good: String) -> Array:
 ## Returns how many lots were bought.
 func pack_for_me() -> int:
 	var n := 0
+	var limit := minf(capacity(), load_limit(MOUNTAIN_FACTOR))
 	for good in Outfitter.keeper(crossing_no)["kit"]:
+		# Pack only what the team can still pull up a mountain road.
+		if load_weight() + float(Outfitter.WEIGHTS.get(good, Outfitter.SMALL_WEIGHT)) > limit:
+			continue
 		if not buy(good).is_empty():
 			n += 1
 	return n
+
+
+## Mountain roads: the steep ground packing is judged against.
+const MOUNTAIN_FACTOR := 1.45
+
+
+## The heaviest load the team can move (pushing) on ground this steep, with the haulers
+## harnessed right now.
+func load_limit(terrain_factor: float) -> float:
+	var most := hauling_available() * Hauling.PUSH_LIMIT
+	return maxf(0.0, (most / terrain_factor - Wagon.EMPTY_MASS) / Wagon.LOAD_PULL)
 
 
 # ---------- roadside barter ----------

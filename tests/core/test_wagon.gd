@@ -72,11 +72,13 @@ func test_fatigue_weakens_haulers_and_rest_restores_them() -> void:
 
 func test_adding_a_hauler_lets_an_overloaded_wagon_through() -> void:
 	var e := Expedition.new_default(1)
-	e.cargo.append({"name": "Iron ore", "weight": 150.0, "value": 60})
+	for id in e.haulers.duplicate():
+		e.toggle_hauler(id)
+	e.cargo = [{"name": "Iron ore", "weight": 150.0, "value": 60}]
 	var seg := _seg("cogspire", "westwatch")
-	check(not e.forecast(seg)["can_go"], "too heavy with two haulers")
+	check(not e.forecast(seg)["can_go"], "too heavy for the crew alone")
 	e.toggle_hauler("scythelk")
-	check_eq(e.forecast(seg)["hauling"], Hauling.Result.PUSH)
+	check(e.forecast(seg)["can_go"], "a hauler adds its strength to the crew's")
 	e.toggle_hauler("reedwake")
 	check(not e.haulers.has("reedwake"), "non-haulers can't be harnessed")
 
@@ -98,3 +100,20 @@ func test_overloaded_pushing_eventually_breaks_something() -> void:
 		if e.wagon.broken != Wagon.Part.NONE:
 			break
 	check(e.wagon.broken != Wagon.Part.NONE, "a worn, pushed wagon should break down")
+
+
+func test_haulers_raise_the_mountain_load_limit_and_packing_respects_it() -> void:
+	var e := Expedition.new_default(1)
+	for id in e.haulers.duplicate():
+		e.toggle_hauler(id)
+	var crew_only := e.load_limit(Expedition.MOUNTAIN_FACTOR)
+	e.toggle_hauler("scythelk")
+	check(e.load_limit(Expedition.MOUNTAIN_FACTOR) > crew_only, "a hauler lets you carry more up a mountain")
+	for id in e.haulers.duplicate():
+		e.toggle_hauler(id)
+	e.cargo = []
+	e.provisions = 0.0
+	e.water = 0.0
+	e.coins = 999
+	e.pack_for_me()
+	check(e.load_weight() <= e.load_limit(Expedition.MOUNTAIN_FACTOR) + 0.01, "packing stops at what the crew can pull")

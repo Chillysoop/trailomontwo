@@ -87,7 +87,7 @@ const ENTRIES := {
 	"ko": {"name": "Knocked out", "icon": "ko",
 		"text": "Out of the fight. Can't haul, fight or help until you rest a day."},
 	"tired": {"name": "Tired", "icon": "tired",
-		"text": "Hauling wears creatures out. Tired haulers pull less. Rest a day to recover."},
+		"text": "Hauling wears creatures out. Tired haulers pull less and fight worse (up to a quarter less Attack and attack speed). Rest a day to recover, or unharness fighters you need fresh."},
 	# ----- trail -----
 	"day": {"name": "Day", "icon": "day",
 		"text": "Every day on the trail costs {k:food} and {k:water}."},
@@ -98,7 +98,7 @@ const ENTRIES := {
 	"cargo": {"name": "Cargo", "icon": "cargo",
 		"text": "Goods you deliver to the far side of the crossing. Each crate pays coins on arrival, but takes room in the wagon."},
 	"haul": {"name": "Hauling", "icon": "haul",
-		"text": "Pulling strength from your harnessed creatures. If the load needs more, you {k:push} or can't go."},
+		"text": "Your crew pulls 190 on its own; each harnessed creature adds its strength. If the load needs more, you {k:push} or can't go."},
 	"wagon": {"name": "Wagon", "icon": "wagon",
 		"text": "Your mobile base. Wear builds up on the trail and can cause a {k:breakdown}."},
 	"health": {"name": "Crew health", "icon": "health",

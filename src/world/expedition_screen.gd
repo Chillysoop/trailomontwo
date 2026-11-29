@@ -308,7 +308,8 @@ func _pick(seg: Dictionary) -> void:
 	lines.append("{i:food} uses %d of %d%s     {i:water} uses %d of %d%s" % [
 		roundi(f["provisions"]), roundi(crossing.provisions), "" if f["enough_food"] else " " + bad % "NOT ENOUGH",
 		roundi(f["water"]), roundi(crossing.water), "" if f["enough_water"] else " " + bad % "NOT ENOUGH"])
-	var puller := "haulers give" if crossing.hauling_available() > Wagon.BASE_PULL else "your crew pulls"
+	var extra := roundi(f["available"] - Wagon.BASE_PULL * (Wagon.HARNESS_PENALTY if crossing.wagon.broken == Wagon.Part.HARNESS else 1.0))
+	var puller := ("crew + haulers (+%d) pull" % extra) if extra > 0 else "your crew pulls"
 	var haul := "{i:haul} needs %d, %s %d  " % [roundi(f["demand"]), puller, roundi(f["available"])]
 	match f["hauling"]:
 		Hauling.Result.NORMAL: haul += "[color=#9fe0a0]OK[/color]"
@@ -884,10 +885,16 @@ func _refresh_outfitter() -> void:
 	row.add_theme_constant_override("separation", 4)
 	var used := crossing.load_weight()
 	var full := used >= crossing.capacity() - 0.5
-	var bar := Rich.label("{i:weight} Load %d/%d%s" % [roundi(used), roundi(crossing.capacity()), "  [color=#ff8a7a]FULL[/color]" if full else ""], 8)
+	var steep := crossing.load_limit(Expedition.MOUNTAIN_FACTOR)
+	var load_text := "{i:weight} Load %d/%d%s" % [roundi(used), roundi(crossing.capacity()), "  [color=#ff8a7a]FULL[/color]" if full else ""]
+	# How much the team can pull up a mountain road, when that's less than the wagon holds.
+	if steep < crossing.capacity():
+		load_text += ("   [color=#ff8a7a]{i:mountain} max %d[/color]" if used > steep else "   {i:mountain} max %d") % roundi(steep)
+	var bar := Rich.label(load_text, 8)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Tips.attach(bar, func(): return "{i:weight} Everything aboard counts: cargo %d, food and water %d, parts and curiosities %d.\nA heavier wagon wears faster and is harder to pull." % [
-		roundi(crossing.cargo_weight()), roundi((crossing.provisions + crossing.water * 2.0) / 2.0), roundi(crossing.supplies_weight() - (crossing.provisions + crossing.water * 2.0) / 2.0)])
+	Tips.attach(bar, func(): return "{i:weight} Everything aboard counts: cargo %d, food and water %d, parts and curiosities %d.\nA heavier wagon wears faster and is harder to pull.\n{i:mountain} With the haulers you have harnessed, mountain roads take at most about %d (hills about %d). Harness more haulers to carry more up steep roads." % [
+		roundi(crossing.cargo_weight()), roundi((crossing.provisions + crossing.water * 2.0) / 2.0), roundi(crossing.supplies_weight() - (crossing.provisions + crossing.water * 2.0) / 2.0),
+		roundi(crossing.load_limit(Expedition.MOUNTAIN_FACTOR)), roundi(crossing.load_limit(1.2))])
 	row.add_child(bar)
 	var pack := _button("Pack it for me", 8)
 	pack.focus_mode = Control.FOCUS_NONE
