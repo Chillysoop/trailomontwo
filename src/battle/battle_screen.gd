@@ -47,6 +47,7 @@ var _enc_title: Label
 var _enc_text: RichTextLabel
 var _syn_mine: RichTextLabel
 var _syn_theirs: RichTextLabel
+var _matchups := ""
 var _fight: Button
 var _bench_btn: Button
 var _foe_btn: Button
@@ -200,7 +201,9 @@ func _refresh_lineup() -> void:
 		theirs.append(pack["boss"])
 	Rich.set_text(_syn_mine, "Your {k:synergy|habitat bonuses}:\n" + (synergy_markup(mine, true) if not mine.is_empty() else "nobody can fight"))
 	var theirs_text := synergy_markup(theirs, false)
-	Rich.set_text(_syn_theirs, "Theirs:\n" + (theirs_text if theirs_text != "" else "none") + _matchup_markup(mine, foes))
+	Rich.set_text(_syn_theirs, "Theirs:\n" + (theirs_text if theirs_text != "" else "none"))
+	# Matchups sit in the left card, so this panel stays short and clear of the enemy's top lane.
+	_matchups = _matchup_markup(mine, foes).strip_edges()
 	if _hunting:
 		Rich.set_text(_enc_text, "{i:food} The herd hasn't seen you. %s stands its ground and fights; the rest {k:hunt|bolt} when spooked. Hit hard and fast: a wounded one runs. %ds before they all scatter." % [
 			Species.info(String(pack.get("charger", pack["front"][1])))["name"], int(Battle.HUNT_SECS)])
@@ -416,7 +419,8 @@ static func synergy_markup(ids: Array, include_close: bool) -> String:
 func _show_info() -> void:
 	var id: String = _inspect.get("id", "")
 	if id == "":
-		Rich.set_text(_info, "Click a creature to move it. Hover any creature, icon or [u]underlined[/u] word for details.")
+		Rich.set_text(_info, "Click a creature to move it. Hover any creature, icon or [u]underlined[/u] word for details."
+			+ ("\n" + _matchups if _matchups != "" and phase == Phase.LINEUP else ""))
 		return
 	var text := _mine_card(id) if _inspect.get("mine", false) else _foe_card(id, float(_inspect.get("scale", 1.0)), id == String(_pack().get("boss", "")))
 	if _inspect.get("mine", false) and not crossing.conscious(id):
@@ -572,7 +576,7 @@ func _drain_events() -> void:
 				var amount := int(e["amount"])
 				var absorbed := int(e.get("absorbed", 0))
 				var txt := str(amount - absorbed) if absorbed < amount else "blocked"
-				_float(_view_pos(e["dst"]) + Vector2(randf_range(-10, 10), -58), txt, SHIELD if absorbed >= amount else col)
+				_hit_number(int(e["dst"]), amount - absorbed, txt, SHIELD if absorbed >= amount else col)
 				_flash(e["dst"])
 				_update_bar(dst)
 			"heal":
@@ -677,10 +681,33 @@ func _boss_protected() -> bool:
 	return false
 
 
-func _float(p: Vector2, text: String, color: Color) -> void:
+## Damage numbers over one fighter. Hits landing within a blink of each other (fast speed,
+## poison ticks, multi-hits) add up into one number, and later ones fan out sideways, so the
+## numbers never pile into an unreadable smear.
+const HIT_MERGE_MS := 140
+const HIT_FAN_MS := 600
+const HIT_FAN_X: Array[float] = [0.0, -15.0, 15.0, -8.0, 8.0]
+var _hit_numbers := {}
+
+
+func _hit_number(dst: int, amount: int, text: String, color: Color) -> void:
+	var now := Time.get_ticks_msec()
+	var last: Dictionary = _hit_numbers.get(dst, {})
+	var label: Variant = last.get("label")
+	if amount > 0 and not last.is_empty() and now - int(last["at"]) <= HIT_MERGE_MS and last["color"] == color \
+			and int(last["sum"]) > 0 and is_instance_valid(label):
+		last["sum"] = int(last["sum"]) + amount
+		(label as Label).text = str(last["sum"])
+		return
+	var n := (int(last.get("n", -1)) + 1) if not last.is_empty() and now - int(last["at"]) <= HIT_FAN_MS else 0
+	var at := _view_pos(dst) + Vector2(HIT_FAN_X[n % HIT_FAN_X.size()], -58 - 5 * (n % 2))
+	_hit_numbers[dst] = {"at": now, "n": n, "sum": amount, "color": color, "label": _float(at, text, color)}
+
+
+func _float(p: Vector2, text: String, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 9)
+	l.add_theme_font_size_override("font_size", 10)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color("2b2030"))
 	l.add_theme_constant_override("outline_size", 4)
@@ -691,6 +718,7 @@ func _float(p: Vector2, text: String, color: Color) -> void:
 	t.tween_property(l, "position", l.position + Vector2(0, -14), 0.7)
 	t.tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.3)
 	t.chain().tween_callback(l.queue_free)
+	return l
 
 
 func _bolt(dst: int) -> void:
@@ -884,8 +912,16 @@ func _build_ui() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 1)
 	_side_panel.add_child(col)
+	# Title and battle items share a row: the panel must end above the enemy's top lane.
+	var head := HBoxContainer.new()
 	_enc_title = PreviewHud.label("", 12)
-	col.add_child(_enc_title)
+	_enc_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_enc_title.clip_text = true
+	head.add_child(_enc_title)
+	_item_slots = ItemSlots.new()
+	_item_slots.compact = true
+	head.add_child(_item_slots)
+	col.add_child(head)
 	_enc_text = Rich.label("", 8, 290)
 	col.add_child(_enc_text)
 	var syn := HBoxContainer.new()
@@ -895,8 +931,6 @@ func _build_ui() -> void:
 	_syn_theirs = Rich.label("", 8, 134)
 	syn.add_child(_syn_theirs)
 	col.add_child(syn)
-	_item_slots = ItemSlots.new()
-	col.add_child(_item_slots)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 4)
 	_fight = Ui.button("Fight!", 10)

@@ -69,6 +69,8 @@ func _ready() -> void:
 	panel.custom_minimum_size = SCREEN - Vector2(8, 8)
 	var box := PreviewHud.box(Color(0.13, 0.10, 0.15, 0.96))
 	box.set_content_margin_all(4)
+	box.content_margin_left = 2
+	box.content_margin_right = 2
 	panel.add_theme_stylebox_override("panel", box)
 	add_child(panel)
 	var col := VBoxContainer.new()
@@ -274,7 +276,7 @@ func _card(id: String, highlight := "") -> Control:
 	p.add_child(col)
 
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 5)
+	top.add_theme_constant_override("separation", 2)
 	col.add_child(top)
 	var pic := TextureRect.new()
 	pic.texture = portrait(id)
@@ -296,14 +298,23 @@ func _card(id: String, highlight := "") -> Control:
 	var shown := Species.name_markup(id)
 	if crossing.nicknames.has(id):
 		shown = "%s[/b] [font_size=7]%s[/font_size][b]" % [crossing.display_name(id), Species.name_markup(id)]
-	var text := "[font_size=10][b]%s[/b][/font_size]  {i:%s} {i:%s}  [font_size=7][color=#%s]%s[/color][/font_size]\n" % [
-		shown, Glossary.habitat_id(info["type"]), role, CreatureCard.MUTED, xp_text]
-	text += "{i:hp} [color=#%s]%d[/color][color=#%s]/%d[/color]    {i:atk} [color=#%s]%d[/color]    {i:def} [color=#%s]%d[/color]\n" % [
+	# The xp count sits on the last (shortest) line: on the name line it pushed the three cards
+	# wider than the screen.
+	# Long nicknames shrink (and drop the species name) so the name line never wraps.
+	var long_name := crossing.nicknames.has(id) and crossing.display_name(id).length() > 8
+	if long_name:
+		shown = crossing.display_name(id)
+		if shown.length() > 11:
+			shown = shown.substr(0, 10) + "..."
+	var text := "[font_size=%d][b]%s[/b][/font_size] {i:%s}{i:%s}\n" % [7 if long_name else 10, shown, Glossary.habitat_id(info["type"]), role]
+	text += "{i:hp} [color=#%s]%d[/color][color=#%s]/%d[/color]  {i:atk} [color=#%s]%d[/color]  {i:def} [color=#%s]%d[/color]\n" % [
 		CreatureCard.HP_COL, roundi(hp), CreatureCard.MUTED, roundi(max_hp), CreatureCard.ATK_COL, roundi(atk), CreatureCard.DEF_COL, roundi(def)]
-	text += "{i:spd} [color=#%s]%.2fs[/color]    {i:dps} [color=#%s]%.1f[/color]" % [CreatureCard.SPD_COL, spd, CreatureCard.DPS_COL, dps]
+	text += "{i:spd} [color=#%s]%.2fs[/color]   {i:dps} [color=#%s]%.1f[/color]   [font_size=7][color=#%s]%s[/color][/font_size]" % [
+		CreatureCard.SPD_COL, spd, CreatureCard.DPS_COL, dps, CreatureCard.MUTED, xp_text]
 	if hp <= 0.0:
 		text += "  {ik:ko}"
-	var stats := Rich.label(text, 8)
+	# A fixed width: a long nickname wraps instead of pushing the cards off the screen.
+	var stats := Rich.label(text, 8, 104)
 	stats.add_theme_constant_override("line_separation", 0)
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(stats)
