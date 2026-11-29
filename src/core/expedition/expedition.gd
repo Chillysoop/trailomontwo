@@ -169,6 +169,9 @@ var caught := {}
 ## Glinting Trailomon the caravan owns (species id -> true), and the lead who walks beside the wagon.
 var glints := {}
 var lead := ""
+## True once the player has harnessed or unhitched anyone by hand: from then on the game stops
+## harnessing newcomers for them and keeps their haulers from crossing to crossing.
+var harness_chosen := false
 ## Each Trailomon's temperament (Temperaments): species id -> kind.
 var tempers := {}
 ## Each Trailomon's personality quirk (Personalities): species id -> kind.
@@ -1738,10 +1741,17 @@ func dump(kind: String) -> void:
 func toggle_hauler(id: String) -> void:
 	if not can_haul(id):
 		return
+	harness_chosen = true
 	if haulers.has(id):
 		haulers.erase(id)
 	else:
 		haulers.append(id)
+
+
+## How much weaker in a fight a Trailomon is from hauling: the share of Attack and attack
+## speed it loses (0.0 to Battle.FATIGUE_PENALTY).
+func tired_penalty(id: String) -> float:
+	return Battle.FATIGUE_PENALTY * clampf(float(fatigue.get(id, 0.0)), 0.0, 100.0) / 100.0
 
 
 # ---------- events ----------
@@ -2868,7 +2878,21 @@ func enemy_scale() -> float:
 	var worn := 1.0
 	if bool(pending_encounter.get("guardian", false)):
 		worn -= GUARDIAN_WEAR * float(mini(guardian_losses, GUARDIAN_WEAR_MAX))
+	else:
+		worn = wild_ease()
 	return base * crossing_factor() * (1.0 + LEVEL_SCALE * (e - 1.0)) * Leveling.growth(roundi(e)) * small_team_factor() * worn
+
+
+## Wild packs grow more slowly than guardians from crossing WILD_EASE_FROM on, so the guardian
+## stays the hardest fight of its crossing (late packs bring evolved, rarer creatures, which
+## already makes them stronger than the plain numbers say).
+const WILD_EASE_FROM := 4
+const WILD_EASE_STEP := 0.05
+const WILD_EASE_MIN := 0.8
+
+
+func wild_ease() -> float:
+	return clampf(1.0 - WILD_EASE_STEP * float(crossing_no - WILD_EASE_FROM + 1), WILD_EASE_MIN, 1.0)
 
 
 ## The team's average level that a steady player has reached at this crossing (from bot
@@ -3221,7 +3245,7 @@ func recruit() -> String:
 	if roster.size() < TEAM_MAX:
 		roster.append(id)
 		tidy_lineup()
-		if can_haul(id) and haulers.size() < 2:
+		if can_haul(id) and haulers.size() < 2 and not harness_chosen:
 			haulers.append(id)
 		line = "%s joined your team%s." % [Species.info(id)["name"], at_lv]
 	else:

@@ -170,7 +170,7 @@ func _refresh_lineup() -> void:
 	for cell in crossing.lineup:
 		var id: String = crossing.lineup[cell]
 		var v := _add_unit(id, Formation.slot_feet(Formation.Side.PLAYER, cell.x, cell.y), false, _mine_card.bind(id))
-		_add_matchup_marker(v["holder"], CombatData.standing(id, foes))
+		_add_matchup_marker(v["holder"], CombatData.standing(id, foes), crossing.tired_penalty(id) >= TIRED_SHOWN)
 		if not crossing.conscious(id):
 			v["sprite"].modulate = Color(0.45, 0.45, 0.5, 0.6)
 		elif id == _selected:
@@ -315,7 +315,26 @@ func _mine_card(id: String) -> String:
 		t += "\n{i:adv_up} [color=#9fe0a0]Hits {i:%s} %s foes hard (+%d%%).[/color]" % [Glossary.habitat_id(t2), t2, roundi((CombatData.STRONG - 1.0) * 100.0)]
 	for t2 in st["down"]:
 		t += "\n{i:adv_down} [color=#ff8a7a]{i:%s} %s foes hit it hard.[/color]" % [Glossary.habitat_id(t2), t2]
+	var tired := crossing.tired_penalty(id)
+	if tired >= 0.005:
+		t += "\n{i:tired} [color=#ff8a7a]Tired from hauling: -%d%% attack and attack speed.[/color] Rest a day or unhitch it." % roundi(tired * 100.0)
 	return t
+
+
+## Who in the lineup is worn down from hauling, and what it costs them in this fight.
+const TIRED_SHOWN := 0.05
+
+
+func _tired_line() -> String:
+	var parts: Array[String] = []
+	for cell in crossing.lineup:
+		var id: String = crossing.lineup[cell]
+		var p := crossing.tired_penalty(id)
+		if p >= TIRED_SHOWN and crossing.conscious(id):
+			parts.append("%s -%d%%" % [crossing.display_name(id), roundi(p * 100.0)])
+	if parts.is_empty():
+		return ""
+	return "\n{i:tired} [color=#ff8a7a]Tired from hauling (attack and attack speed): %s[/color]" % ", ".join(parts)
 
 
 ## Every foe in the pending fight (boss included).
@@ -332,8 +351,10 @@ func _foe_ids() -> Array:
 
 ## A small green arrow over a creature that hits these foes hard, red when they hit it hard
 ## (both: green on the left, red on the right).
-func _add_matchup_marker(holder: Node2D, st: Dictionary) -> void:
+func _add_matchup_marker(holder: Node2D, st: Dictionary, tired := false) -> void:
 	var marks: Array[String] = []
+	if tired:
+		marks.append("tired")
 	if not (st["up"] as Array).is_empty():
 		marks.append("adv_up")
 	if not (st["down"] as Array).is_empty():
@@ -421,7 +442,7 @@ func _show_info() -> void:
 	var id: String = _inspect.get("id", "")
 	if id == "":
 		Rich.set_text(_info, "Click a creature to move it. Hover any creature, icon or [u]underlined[/u] word for details."
-			+ ("\n" + _matchups if _matchups != "" and phase == Phase.LINEUP else ""))
+			+ ("\n" + _matchups if _matchups != "" and phase == Phase.LINEUP else "") + (_tired_line() if phase == Phase.LINEUP else ""))
 		return
 	var text := _mine_card(id) if _inspect.get("mine", false) else _foe_card(id, float(_inspect.get("scale", 1.0)), id == String(_pack().get("boss", "")))
 	if _inspect.get("mine", false) and not crossing.conscious(id):
