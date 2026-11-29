@@ -111,3 +111,72 @@ func test_dust_weather_tips_read_cleanly() -> void:
 func test_guide_says_either_supply_ends_the_crossing() -> void:
 	var src := FileAccess.get_file_as_string("res://src/ui/guide_screen.gd")
 	check(not src.contains("If both run out"), "food OR water running out ends the crossing")
+
+
+# ---------- cargo, coins and pace matter ----------
+
+func test_cargo_counts_in_the_arrival_score() -> void:
+	var e := Expedition.new_default(5)
+	e.state = Expedition.State.ARRIVED
+	var with_cargo: int = e.arrival_score()["total"]
+	var worth := e.cargo_value()
+	check(worth > 0, "the default caravan carries cargo")
+	e.cargo.clear()
+	var without: int = e.arrival_score()["total"]
+	check_eq(with_cargo - without, roundi(float(worth) / Expedition.CARGO_SCORE_DIV), "dropped cargo costs score")
+
+
+func test_cargo_pay_is_worth_carrying() -> void:
+	var e := Expedition.new_default(5)
+	check(e.cargo_pay(e.cargo_value()) >= 40, "a full delivery pays a real share of a purse (%d)" % e.cargo_pay(e.cargo_value()))
+	check(Outfitter.GRUBSTAKE + e.cargo_pay(e.cargo_value()) > Expedition.WORLD_START_COINS + Outfitter.PURSE, "delivering beats arriving broke")
+
+
+## Over a whole road, each pace gives something up: hard is quicker but rougher on the wagon,
+## easy is slower but gentler. (Hard used to be quicker AND gentler.)
+func test_each_pace_is_a_trade() -> void:
+	var total := {}
+	for id in TrailLife.PACE_ORDER:
+		var p := TrailLife.pace(id)
+		var days := 1.0 / float(p["speed"])
+		total[id] = {"days": days, "wear": float(p["wear"]) * days, "tired": float(p["fatigue"]) * days}
+	check(total["hard"]["days"] < total["steady"]["days"] and total["steady"]["days"] < total["easy"]["days"], "hard is quickest, easy slowest")
+	check(total["hard"]["wear"] > total["steady"]["wear"] * 1.1, "hard pace wears the wagon more over the road")
+	check(total["easy"]["wear"] < total["steady"]["wear"] * 0.9, "easy pace saves the wagon over the road")
+	check(total["hard"]["tired"] > total["steady"]["tired"] and total["easy"]["tired"] < total["steady"]["tired"], "tiredness follows the pace")
+	check(int(TrailLife.pace("hard")["health"]) < 0 and int(TrailLife.pace("easy")["health"]) > 0, "hard wears the traveller down, easy lets them recover")
+
+
+func test_catching_without_a_lure_keeps_the_lure() -> void:
+	var e := Expedition.new_default(5)
+	e.lures = 2
+	e.pending_recruit = "thornfang" if not (e.roster.has("thornfang") or e.stored.has("thornfang")) else "lianetail"
+	var id := e.pending_recruit
+	check(e.catch_chance(id, false) < e.catch_chance(id), "a lure still helps when used")
+	e.try_catch(false)
+	check_eq(e.lures, 2, "no lure spent")
+	e.pending_recruit = id if not (e.roster.has(id) or e.stored.has(id)) else ""
+	if e.pending_recruit != "":
+		e.try_catch()
+		check_eq(e.lures, 1, "the default try uses one")
+
+
+func test_every_failure_comes_with_advice() -> void:
+	var e := Expedition.new_default(5)
+	var seen := {}
+	for reason in ["Your traveller ran out of food and water.", "Your traveller ran out of water.", "Your traveller ran out of food.",
+			"Your traveller couldn't go on.", "The wagon fell apart on the trail.", "The wagon fell apart during repairs.", "The wagon was torn apart in battle."]:
+		e.fail_reason = reason
+		var hint := e.fail_hint()
+		check(hint.begins_with("Next time: "), reason)
+		seen[hint] = true
+	check(seen.size() >= 6, "different failures get different advice")
+
+
+func test_a_fight_can_be_given_up() -> void:
+	var e := Expedition.new_default(5)
+	e.pending_encounter = {"pack": CombatData.guardian_for(1), "scale": 1.0, "guardian": true}
+	var b := e.make_battle()
+	b.step()
+	b.concede()
+	check_eq(b.outcome, Battle.Outcome.DEFEAT, "giving up is a defeat")

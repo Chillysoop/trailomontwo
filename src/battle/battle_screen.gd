@@ -64,6 +64,7 @@ var _clock: RichTextLabel
 var _pause_btn: Button
 var _speed_btn: Button
 var _retreat_btn: Button
+var _give_up_armed := false
 var _log: Label
 var _log_lines: Array[String] = []
 var _after: PanelContainer
@@ -507,8 +508,10 @@ func _start_combat() -> void:
 	_stats.set_battle(battle)
 	_refresh_stats_mode()
 	paused = false
-	_retreat_btn.disabled = _is_guardian()
-	_retreat_btn.set_meta("tip", "There's no way around this one." if _is_guardian() else "Pull back after 3 seconds. Costs {i:food} food and {i:wagon} wagon wear.")
+	_retreat_btn.disabled = false
+	_give_up_armed = false
+	_retreat_btn.text = "Give up" if _is_guardian() else "Retreat"
+	_retreat_btn.set_meta("tip", "There's no retreating from a guardian, but you can give a lost fight up instead of watching it end. It counts as a defeat. Click twice." if _is_guardian() else "Pull back after 3 seconds. Costs {i:food} food and {i:wagon} wagon wear.")
 	_log_lines.clear()
 	_log.text = "The hunt begins! Quietly now..." if _hunting else "The fight begins!"
 	if _hunting:
@@ -751,9 +754,19 @@ func _cycle_speed() -> void:
 
 
 func _retreat() -> void:
-	if battle != null and not _is_guardian():
-		battle.request_retreat()
+	if battle == null:
+		return
+	if _is_guardian():
+		# Two clicks, so a slip of the mouse doesn't throw the fight.
+		if not _give_up_armed:
+			_give_up_armed = true
+			_retreat_btn.text = "Really give up?"
+			return
+		battle.concede()
 		_retreat_btn.disabled = true
+		return
+	battle.request_retreat()
+	_retreat_btn.disabled = true
 
 
 func _cycle_stats_mode() -> void:
@@ -838,12 +851,15 @@ func _end_combat() -> void:
 		_after_buttons.add_child(cont)
 		if crossing.pending_recruit != "":
 			var rid := crossing.pending_recruit
-			var take := Ui.button("Catch %s (%d%%)" % [Species.info(rid)["name"], roundi(crossing.catch_chance(rid) * 100.0)], 10)
+			var has_lure := crossing.lures > 0
+			var take := Ui.button("Catch %s (%d%%%s)" % [Species.info(rid)["name"], roundi(crossing.catch_chance(rid) * 100.0), ", uses a lure" if has_lure else ""], 10)
+			# With a lure in the bag, the player chooses whether this one is worth it.
+			var plain: Button = Ui.button("No lure (%d%%)" % roundi(crossing.catch_chance(rid, false) * 100.0), 10) if has_lure else null
 			take.icon = CompanionsScreen.portrait(rid)
 			take.expand_icon = false
 			take.add_theme_constant_override("icon_max_width", 16)
-			take.pressed.connect(func():
-				var r := crossing.try_catch()
+			var attempt := func(use_lure: bool):
+				var r := crossing.try_catch(use_lure)
 				Sound.sfx("catch" if r["caught"] else "miss")
 				if r["caught"]:
 					Sound.cry(rid)
@@ -851,12 +867,20 @@ func _end_combat() -> void:
 					_result_lines.append(String(r["line"]))
 					Rich.set_text(_after_body, "\n".join(_result_lines))
 				take.disabled = true
-				take.text = ("%s caught" if r["caught"] else "%s got away") % Species.info(rid)["name"])
+				take.text = ("%s caught" if r["caught"] else "%s got away") % Species.info(rid)["name"]
+				if plain != null:
+					plain.visible = false
+			take.pressed.connect(attempt.bind(true))
+			if plain != null:
+				plain.pressed.connect(attempt.bind(false))
+				Tips.attach(plain, func(): return "{i:lure} Try without a lure and keep it for a rarer Trailomon. One try either way.")
 			Tips.attach(take, func():
 				var where := "It joins your team." if crossing.roster.size() < Expedition.TEAM_MAX else "Your team is full, so it goes to storage."
 				var lure := "{i:lure} You carry %d lure%s: one is used on this try (+%d%%)." % [crossing.lures, "" if crossing.lures == 1 else "s", roundi(Expedition.LURE_BONUS * 100.0)] if crossing.lures > 0 else "{i:lure} No lures. Buy them at towns and villages for better odds."
 				return CreatureCard.markup(rid, {"enemy": false}) + "\n[color=#ffe3a3]One try. If it breaks free, it's gone. %s[/color]\n%s" % [where, lure])
 			_after_buttons.add_child(take)
+			if plain != null:
+				_after_buttons.add_child(plain)
 		if crossing.pending_count() > 0:
 			var lv := Ui.button("Level ups (%d)" % crossing.pending_count(), 10)
 			lv.pressed.connect(func():

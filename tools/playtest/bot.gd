@@ -28,6 +28,12 @@ var _crossing_seen := 0
 
 
 func _initialize() -> void:
+	# The bot doesn't read first-time tips (they hold the wagon until dismissed), and plays in
+	# a throwaway settings file so it never touches the player's own options.
+	Settings.path = "user://bot_settings.cfg"
+	Settings.load_once()
+	Settings.hints = false
+	Settings.travel_speed = 1
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		if kv.size() != 2:

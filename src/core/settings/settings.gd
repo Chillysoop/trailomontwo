@@ -6,6 +6,7 @@ extends RefCounted
 ##   Settings.music / Settings.sfx   volumes, 0 to 100
 ##   Settings.fullscreen             window mode
 ##   Settings.travel_speed           how fast days pass on the road: 1, 2 or 4
+##   Settings.hints / hints_seen     first-time prompts: on or off, and which were shown
 ##   Settings.save()                 write the file and apply
 
 const PATH := "user://settings.cfg"
@@ -14,6 +15,9 @@ const SPEEDS: Array[int] = [1, 2, 4]
 static var music := 80
 static var sfx := 80
 static var fullscreen := false
+## First-time prompts (Hints): on or off, and which ones this player has already seen.
+static var hints := true
+static var hints_seen := {}
 static var travel_speed := 1
 static var path := PATH
 static var _loaded := false
@@ -31,6 +35,9 @@ static func load_once() -> void:
 		travel_speed = int(f.get_value("game", "travel_speed", travel_speed))
 		if not SPEEDS.has(travel_speed):
 			travel_speed = 1
+		hints = bool(f.get_value("game", "hints", hints))
+		var seen: Variant = f.get_value("game", "hints_seen", {})
+		hints_seen = seen if seen is Dictionary else {}
 	apply()
 
 
@@ -40,6 +47,8 @@ static func save() -> void:
 	f.set_value("audio", "sfx", sfx)
 	f.set_value("video", "fullscreen", fullscreen)
 	f.set_value("game", "travel_speed", travel_speed)
+	f.set_value("game", "hints", hints)
+	f.set_value("game", "hints_seen", hints_seen)
 	f.save(path)
 	apply()
 
@@ -50,6 +59,8 @@ static func reset() -> void:
 	sfx = 80
 	fullscreen = false
 	travel_speed = 1
+	hints = true
+	hints_seen = {}
 	_loaded = false
 
 

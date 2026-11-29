@@ -158,10 +158,10 @@ static func next_crossing(caravan_data: Dictionary, rng_seed := -1, crossing_no 
 			e.haulers.append(id)
 	e.pending_recruit = ""
 	e.tidy_lineup()
-	# Every crossing sets out with at least the starting purse: coins carry over, but a
-	# caravan that spent everything last time would otherwise starve before the first stall.
+	# Coins carry over. A caravan that spent everything still gets a small grubstake, or it
+	# would starve before the first stall, but less than a caravan that delivered its cargo.
 	if Expedition.default_map != "test":
-		e.coins = maxi(e.coins, Expedition.WORLD_START_COINS + Outfitter.PURSE)
+		e.coins = maxi(e.coins, Outfitter.GRUBSTAKE)
 		e.empty_supplies()
 	# Same overworld, the fog you lifted stays lifted, and the next crossing runs the other way.
 	e.setup_map(crossing_no)
