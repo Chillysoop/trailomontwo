@@ -176,5 +176,5 @@ func test_delivered_cargo_pays_coins() -> void:
 		if seg["to"] == e.map.goal:
 			e.travel(seg)
 	check_eq(e.state, Expedition.State.ARRIVED)
-	check_eq(e.cargo_paid, value / Expedition.CARGO_PAY_DIV)
+	check_eq(e.cargo_paid, e.cargo_pay(value))
 	check(e.coins >= coins + e.cargo_paid - 1, "the pay goes in the purse")

@@ -67,6 +67,17 @@ func _ready() -> void:
 			Settings.save())
 		speed_row.add_child(b)
 	col.add_child(speed_row)
+	var tips := Ui.button("", 9)
+	var show_tips := func(): tips.text = "First-time tips: %s" % ("On" if Settings.hints else "Off")
+	show_tips.call()
+	tips.pressed.connect(func():
+		Settings.hints = not Settings.hints
+		# Turning them back on shows them all again.
+		if Settings.hints:
+			Settings.hints_seen = {}
+		Settings.save()
+		show_tips.call())
+	col.add_child(tips)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	_resume = Ui.button("Back to the road" if in_game else "Done", 10)

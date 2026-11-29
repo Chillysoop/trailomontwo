@@ -96,7 +96,7 @@ const ENTRIES := {
 	"water": {"name": "Water", "icon": "water",
 		"text": "Drunk every day. Running out is deadly fast."},
 	"cargo": {"name": "Cargo", "icon": "cargo",
-		"text": "Goods you deliver to the far side of the crossing. Each crate pays coins on arrival, but takes room in the wagon."},
+		"text": "Goods you deliver to the far side of the crossing. Each crate pays coins on arrival and counts toward your arrival score, but takes room in the wagon. Coins you arrive with are what you outfit the next crossing with."},
 	"haul": {"name": "Hauling", "icon": "haul",
 		"text": "Your crew pulls 190 on its own; each harnessed creature adds its strength. If the load needs more, you {k:push} or can't go."},
 	"wagon": {"name": "Wagon", "icon": "wagon",

@@ -81,6 +81,8 @@ var _day_timer := 0.0
 var _companions: CompanionsScreen
 var _comp_btn: Button
 var _options: OptionsScreen
+var _hint: PanelContainer
+var _hint_text: RichTextLabel
 var _speed_btn: Button
 
 ## Which crossing this caravan is on (1 for a new caravan), and the save slot it autosaves to
@@ -424,7 +426,8 @@ func _process(delta: float) -> void:
 	var rolling := crossing != null and crossing.state == Expedition.State.TRAVELLING and not _event.visible and _battle == null
 	if _speed_btn != null:
 		_speed_btn.visible = rolling
-	if not rolling or _companions != null or _guide != null or _field_guide != null or _options != null or _world.visible:
+	_check_hint()
+	if not rolling or _companions != null or _guide != null or _field_guide != null or _options != null or _world.visible or _hint.visible:
 		return
 	_day_timer -= delta * float(Settings.travel_speed)
 	if _day_timer > 0.0:
@@ -1033,7 +1036,7 @@ func _refresh_wagon_page() -> void:
 	for i in crossing.cargo.size():
 		var item: Dictionary = crossing.cargo[i]
 		var row := HBoxContainer.new()
-		var l := Rich.label("{i:cargo} %s   {i:weight}%d   {i:value}%d" % [item["name"], roundi(item["weight"]), item.get("value", 0)], 8)
+		var l := Rich.label("{i:cargo} %s   {i:weight}%d   pays {i:coins}%d" % [item["name"], roundi(item["weight"]), crossing.cargo_pay(float(item.get("value", 0)))], 8)
 		if item.has("deliver_to"):
 			var late := crossing.day > int(item["due"])
 			l = Rich.label("{i:cargo} %s   {i:weight}%d   {i:coins}%d   [color=#%s]by day %d[/color]" % [item["name"], roundi(item["weight"]), int(item["pay"]) / (2 if late else 1), "ff8a7a" if late else "e8dcc0", int(item["due"])], 8)
@@ -1283,12 +1286,12 @@ func _show_end(won: bool) -> void:
 	_end_grave.visible = not won
 	if won:
 		title.text = "Crossing %d: you reached %s" % [crossing_no, crossing.map.name_of(crossing.map.goal)]
-		body.text = "Day %d. Delivered %d cargo for %d coins.\nYour team, levels, dust, items and coins come with you." % [crossing.day, crossing.cargo.size(), crossing.cargo_paid]
+		body.text = "Day %d. Delivered %d cargo for %d coins.\nYour team, levels, dust, items and coins come with you. A caravan that arrives broke sets out with %d coins." % [crossing.day, crossing.cargo.size(), crossing.cargo_paid, Outfitter.GRUBSTAKE]
 		Rich.set_text(_end_score, _score_markup() + _scrapbook_markup())
 		again.text = "Next crossing"
 	else:
 		title.text = "Crossing %d failed" % crossing_no
-		body.text = "%s\nDay %d, %d visited stops." % [crossing.fail_reason, crossing.day, crossing.visited.size()]
+		body.text = "%s\nDay %d, %d visited stops.\n%s" % [crossing.fail_reason, crossing.day, crossing.visited.size(), crossing.fail_hint()]
 		Rich.set_text(_end_score, _scrapbook_markup())
 		_epitaph.editable = true
 		if SaveGame.is_hardcore(_slot):
@@ -1543,6 +1546,32 @@ func _build_ui() -> void:
 	_wagon_page.add_child(camp)
 	_ui.add_child(_panel)
 
+	# First-time prompts: one short card when a system first matters. Travel waits for "Got it".
+	_hint = PanelContainer.new()
+	_hint.position = Vector2(6, 34)
+	_hint.custom_minimum_size = Vector2(300, 0)
+	_hint.visible = false
+	_hint.add_theme_stylebox_override("panel", PreviewHud.box(Color(0.16, 0.13, 0.08, 0.96)))
+	var hcol := VBoxContainer.new()
+	hcol.add_theme_constant_override("separation", 3)
+	_hint.add_child(hcol)
+	_hint_text = Rich.label("", 8, 288)
+	hcol.add_child(_hint_text)
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 4)
+	var got := _button("Got it", 8)
+	got.name = "HintOk"
+	got.pressed.connect(func(): _hint.visible = false)
+	hrow.add_child(got)
+	var no_more := _button("No more tips", 8)
+	no_more.pressed.connect(func():
+		Settings.hints = false
+		Settings.save()
+		_hint.visible = false)
+	hrow.add_child(no_more)
+	hcol.add_child(hrow)
+	_ui.add_child(_hint)
+
 	# How fast the days go by, shown while the wagon rolls.
 	_speed_btn = _button("", 8)
 	_speed_btn.position = Vector2(10, 322)
@@ -1713,6 +1742,21 @@ func _open_guide() -> void:
 
 func _button(text: String, size: int) -> Button:
 	return Ui.button(text, size)
+
+
+## Show the next first-time prompt, if its moment has come and nothing else is on screen.
+func _check_hint() -> void:
+	if _hint == null or _hint.visible or not Settings.hints or crossing == null:
+		return
+	if _event.visible or _battle != null or _companions != null or _guide != null or _field_guide != null or _options != null or _end.visible or _world.visible or _picking_starter:
+		return
+	var id := Hints.due(crossing, Settings.hints_seen)
+	if id == "":
+		return
+	Settings.hints_seen[id] = true
+	Settings.save()
+	Rich.set_text(_hint_text, Hints.text(id))
+	_hint.visible = true
 
 
 ## The pause menu: options, and the way back to the title (it used to be a bare Esc).

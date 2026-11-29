@@ -49,7 +49,9 @@ var spares := {"axle": 1, "harness": 1, "canvas": 0}
 ## Outfitter curiosities aboard (Outfitter.CURIOS): id -> true.
 var curios := {}
 ## Delivered cargo pays its value divided by this, in coins, at the end of a crossing.
-const CARGO_PAY_DIV := 10
+const CARGO_PAY_DIV := 4
+## Arrival score for cargo: its value divided by this.
+const CARGO_SCORE_DIV := 5
 ## What the cargo paid on arrival this crossing.
 var cargo_paid := 0
 ## Set once the wagon leaves the start town; until then the start town's stall is the outfitter.
@@ -558,6 +560,11 @@ func cargo_value() -> int:
 	for c in cargo:
 		v += int(c.get("value", 0))
 	return v
+
+
+## Coins the market pays for cargo worth `value`.
+func cargo_pay(value: float) -> int:
+	return roundi(value / CARGO_PAY_DIV * (Backgrounds.MERCHANT_PAY if is_bg("merchant") else 1.0) * dest_pay)
 
 
 func can_haul(id: String) -> bool:
@@ -1203,7 +1210,7 @@ func _arrive() -> bool:
 	state = State.ARRIVED if at == map.goal else State.AT_JUNCTION
 	_hand_over_deliveries()
 	if state == State.ARRIVED:
-		cargo_paid = roundi(cargo_value() / CARGO_PAY_DIV * (Backgrounds.MERCHANT_PAY if is_bg("merchant") else 1.0) * dest_pay)
+		cargo_paid = cargo_pay(cargo_value())
 		coins += cargo_paid
 		journal.append("The cargo is delivered: +%d coins." % cargo_paid)
 		note("score", "Reached %s on day %d." % [map.name_of(at), day])
@@ -1409,6 +1416,22 @@ func note(icon: String, text: String) -> void:
 const RANKS := [[0, "Greenhorn"], [300, "Trail hand"], [450, "Wagon master"], [600, "Trail legend"]]
 
 
+## One line of advice for a failed crossing: what would have prevented it.
+func fail_hint() -> String:
+	var r := fail_reason
+	if r.contains("food and water"):
+		return "Next time: before each road, check the days of Food and Water on the top bar against the days to the next stop, and buy the difference in the Shop."
+	if r.contains("water"):
+		return "Next time: water is the heaviest supply, so buy it before food fills the wagon. Rain refills it, heat drains it faster, and a hard pace means fewer thirsty days."
+	if r.contains("food"):
+		return "Next time: Hunt and Forage in the Camp tab turn a day into food, thin rations stretch what you have, and a hard pace means fewer hungry days."
+	if r.contains("battle"):
+		return "Next time: every lost fight breaks the wagon a little more. Repair at stops in the Camp tab, retreat from fights that read dangerous, and take safer roads while the wagon is under half."
+	if r.contains("fell apart"):
+		return "Next time: carry a spare axle and repair in the Camp tab before wear gets high. A lighter wagon and an easy pace wear it less."
+	return "Next time: your traveller's health fell to zero. Full rations and an easy pace restore it; fever, ash and going hungry or thirsty drain it."
+
+
 ## The arrival reckoning: {"total", "rank", "lines": [[icon, label, points]]}.
 func arrival_score() -> Dictionary:
 	var lines: Array = []
@@ -1426,6 +1449,10 @@ func arrival_score() -> Dictionary:
 	var guard: int = {"fight": 100, "rapids": 60, "toll": 40}.get(finale, 0)
 	if guard > 0:
 		lines.append(["ultimate", {"fight": "Beat the guardian", "rapids": "Ran the rapids", "toll": "Paid the toll road"}[finale], guard])
+	# The cargo is why you crossed: what reached the market counts, whatever was dropped doesn't.
+	if state == State.ARRIVED:
+		var crates := cargo.filter(func(c): return int(c.get("value", 0)) > 0).size()
+		lines.append(["cargo", "Cargo delivered (%d crate%s)" % [crates, "" if crates == 1 else "s"], roundi(float(cargo_value()) / CARGO_SCORE_DIV)])
 	if deliveries_on_time > 0:
 		lines.append(["cargo", "Deliveries on time", 15 * deliveries_on_time])
 	var total := 0
@@ -3230,9 +3257,9 @@ func has_room() -> bool:
 
 
 ## The odds of catching a worn-out wild Trailomon, with a lure if you carry one.
-func catch_chance(id: String) -> float:
+func catch_chance(id: String, with_lure := true) -> float:
 	var base := float(CATCH_CHANCE.get(Species.rarity(id), 0.5))
-	return minf(0.95, base + (LURE_BONUS if lures > 0 else 0.0) + catch_bonus)
+	return minf(0.95, base + (LURE_BONUS if with_lure and lures > 0 else 0.0) + catch_bonus)
 
 
 ## Field guide: has this species been met, and has the caravan ever had it?
@@ -3291,12 +3318,14 @@ static func _rarest(ids: Array[String]) -> String:
 
 ## Try to catch the pending wild Trailomon: one try, a lure is used up if you carry one.
 ## Returns {"caught": bool, "line": String}. A miss means it slips away for good.
-func try_catch() -> Dictionary:
+## One try at the pending wild Trailomon. A lure is spent only if `use_lure` (the player's
+## choice: keep lures for the rare ones).
+func try_catch(use_lure := true) -> Dictionary:
 	if pending_recruit == "" or not has_room():
 		return {"caught": false, "line": ""}
 	var id := pending_recruit
-	var chance := catch_chance(id)
-	var lured := lures > 0
+	var chance := catch_chance(id, use_lure)
+	var lured := use_lure and lures > 0
 	if lured:
 		lures -= 1
 	if battle_rng.randf() < chance:

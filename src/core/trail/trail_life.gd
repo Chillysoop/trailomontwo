@@ -66,10 +66,15 @@ static func weather_value(id: String, key: String, default := 0.0) -> float:
 
 ## speed: trip distance covered per day (in normal days). fatigue: hauler tiredness multiplier.
 ## heal: creature travel healing multiplier. wear: wagon wear multiplier. health: crew health per day.
+## Each pace is a real trade over a whole road (per-day numbers times the days it takes):
+##   easy   a third more days (more food and water), but about 20% less wagon wear, rested
+##          haulers, a healing team and a traveller who recovers
+##   hard   a third fewer days (less food and water, more room before the frost), but about
+##          20% more wagon wear, tired haulers and a traveller who wears down
 const PACES := {
-	"easy": {"name": "Easy pace", "icon": "pace_easy", "speed": 0.75, "fatigue": 0.4, "heal": 2.0, "wear": 0.8, "health": 0},
+	"easy": {"name": "Easy pace", "icon": "pace_easy", "speed": 0.75, "fatigue": 0.4, "heal": 2.0, "wear": 0.6, "health": 1},
 	"steady": {"name": "Steady pace", "icon": "pace_steady", "speed": 1.0, "fatigue": 1.0, "heal": 1.0, "wear": 1.0, "health": 0},
-	"hard": {"name": "Hard pace", "icon": "pace_hard", "speed": 1.5, "fatigue": 1.8, "heal": 0.5, "wear": 1.3, "health": -1},
+	"hard": {"name": "Hard pace", "icon": "pace_hard", "speed": 1.5, "fatigue": 2.0, "heal": 0.5, "wear": 1.8, "health": -2},
 }
 const PACE_ORDER := ["easy", "steady", "hard"]
 

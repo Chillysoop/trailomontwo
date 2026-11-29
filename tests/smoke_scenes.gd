@@ -15,6 +15,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# A throwaway settings file, so the test never touches the player's own options.
+	Settings.path = "user://test_smoke_settings.cfg"
+	Settings.reset()
 	var failures := 0
 	for path in SCENES:
 		var packed: PackedScene = load(path)

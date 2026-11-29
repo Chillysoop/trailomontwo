@@ -287,6 +287,13 @@ func step() -> void:
 		_finish(Outcome.WITHDRAW)
 
 
+## Give the fight up as lost, now (a guardian fight can't be retreated from, but nobody has to
+## watch a lost one play out). It ends as a defeat, with a defeat's costs.
+func concede() -> void:
+	if outcome == Outcome.ONGOING:
+		_finish(Outcome.DEFEAT)
+
+
 ## Start the retreat channel. The battle keeps running until it completes.
 func request_retreat() -> void:
 	if retreating or outcome != Outcome.ONGOING:

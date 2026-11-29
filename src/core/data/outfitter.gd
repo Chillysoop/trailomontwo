@@ -9,6 +9,9 @@ extends RefCounted
 
 ## Extra coins for outfitting: every crossing sets out with at least WORLD_START_COINS + PURSE.
 const PURSE := 65
+## What a caravan that arrives broke sets out with next time: less than the first purse, so
+## the cargo's pay and coins saved are what fill it back up.
+const GRUBSTAKE := 105
 
 ## What each lot weighs in the wagon (wagon capacity is Wagon.CAPACITY).
 const WEIGHTS := {

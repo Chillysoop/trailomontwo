@@ -44,3 +44,50 @@ func test_title_hides_test_scenes_from_players() -> void:
 	var src := FileAccess.get_file_as_string("res://src/ui/title_screen.gd")
 	check(not src.contains("early test build"), "no 'early test build' subtitle")
 	check(src.contains("DEV_SCENES"), "test scenes are behind dev mode")
+
+
+# ---------- first-time prompts ----------
+
+func test_hints_come_when_their_moment_does() -> void:
+	var e := Expedition.new_default(5)
+	e.departed = true
+	e.provisions = 500.0
+	e.water = 500.0
+	e.morale = 80
+	e.frost_day = 0
+	e.pending_levels.clear()
+	e.cargo.clear()
+	for id in e.roster:
+		e.creature_hp[id] = e.max_hp(id)
+		e.fatigue[id] = 0.0
+	check_eq(Hints.due(e, {}), "", "nothing to say when all is well")
+	e.water = 1.0
+	check_eq(Hints.due(e, {}), "water")
+	check_eq(Hints.due(e, {"water": true}), "", "each hint shows once")
+	e.water = 500.0
+	e.creature_hp[e.roster[0]] = 0.0
+	check_eq(Hints.due(e, {}), "ko")
+
+
+func test_every_hint_has_words_and_real_icons() -> void:
+	for id in Hints.ORDER:
+		check(Hints.TEXT.has(id), id)
+		var t := Hints.text(id)
+		check(t.length() > 40, "%s says something" % id)
+		for m in RegEx.create_from_string("\\{i:([a-z_0-9]+)\\}").search_all(t):
+			check(ResourceLoader.exists(Rich.icon_path(Glossary.icon(m.get_string(1)) if Glossary.has(m.get_string(1)) else m.get_string(1))), "%s icon %s" % [id, m.get_string(1)])
+
+
+func test_hints_setting_round_trips() -> void:
+	Settings.reset()
+	Settings.path = "user://test_settings.cfg"
+	Settings.hints = false
+	Settings.hints_seen = {"water": true}
+	Settings.save()
+	Settings.reset()
+	Settings.load_once()
+	check_eq(Settings.hints, false)
+	check(Settings.hints_seen.has("water"), "seen hints are remembered")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	Settings.reset()
+	Settings.path = Settings.PATH
