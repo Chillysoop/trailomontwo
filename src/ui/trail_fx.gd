@@ -87,7 +87,10 @@ static func preview(fx: Dictionary) -> String:
 	return " ".join(parts)
 
 
-## Odds as three colored numbers: success / mixed / bad.
+## Odds in words: "55% good  25% mixed  20% bad" (parts at 0% are left out).
 static func odds(o: Dictionary) -> String:
-	return "[color=#%s]%d[/color][color=#8a7f8c]/[/color][color=#%s]%d[/color][color=#8a7f8c]/[/color][color=#%s]%d%%[/color]" % [
-		GOOD, o["success"], MID, o["mixed"], BAD, o["failure"]]
+	var parts: Array[String] = []
+	for k in [["success", GOOD, "good"], ["mixed", MID, "mixed"], ["failure", BAD, "bad"]]:
+		if int(o.get(k[0], 0)) > 0:
+			parts.append("[color=#%s]%d%% %s[/color]" % [k[1], int(o[k[0]]), k[2]])
+	return " ".join(parts)

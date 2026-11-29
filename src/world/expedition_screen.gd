@@ -5,6 +5,8 @@ extends Node2D
 const SECONDS_PER_DAY := 2.0
 const PANEL_POS := Vector2(338, 30)
 const PANEL_SIZE := Vector2(296, 324)
+## Road danger in words on the road buttons (it used to be a row of "!").
+const RISK_WORDS: Array[String] = ["safe", "low risk", "risky", "dangerous"]
 
 var crossing: Expedition
 var _backdrop: TravelBackdrop
@@ -78,6 +80,8 @@ var _day_timer := 0.0
 
 var _companions: CompanionsScreen
 var _comp_btn: Button
+var _options: OptionsScreen
+var _speed_btn: Button
 
 ## Which crossing this caravan is on (1 for a new caravan), and the save slot it autosaves to
 ## ("" = no saving, e.g. tests and previews).
@@ -92,6 +96,7 @@ var _battle_ambush := false
 
 
 func _ready() -> void:
+	Settings.load_once()
 	_backdrop = TravelBackdrop.new()
 	_backdrop.moving = false
 	add_child(_backdrop)
@@ -272,15 +277,15 @@ func _show_junction() -> void:
 		c.queue_free()
 	var exits := crossing.exits()
 	for seg in exits:
-		var marks := " " + "!".repeat(int(seg["risk"]))
+		var marks := ", " + RISK_WORDS[clampi(int(seg["risk"]), 0, RISK_WORDS.size() - 1)]
 		if seg["terrain"] == "River":
-			marks += " ford"
+			marks += ", ford"
 		if seg.get("rough", false):
-			marks += " rough"
+			marks += ", rough"
 		match String(seg.get("block", {}).get("kind", "")):
-			"giant": marks += " giant"
-			"gate": marks += " blocked"
-			"deep": marks += " deep"
+			"giant": marks += ", giant"
+			"gate": marks += ", blocked"
+			"deep": marks += ", deep"
 		var b := _button("%s\n%d day%s%s" % [crossing.map.name_of(seg["to"]), seg["days"], "" if seg["days"] == 1 else "s", marks], 8)
 		b.icon = Rich.icon_tex(Glossary.habitat_id(seg["terrain"]))
 		b.add_theme_constant_override("icon_max_width", 16)
@@ -416,9 +421,12 @@ func _set_off() -> void:
 func _process(delta: float) -> void:
 	if _travel_map != null:
 		_travel_map.visible = crossing != null and crossing.state == Expedition.State.TRAVELLING and _battle == null
-	if crossing == null or crossing.state != Expedition.State.TRAVELLING or _event.visible or _battle != null or _companions != null or _guide != null or _field_guide != null or _world.visible:
+	var rolling := crossing != null and crossing.state == Expedition.State.TRAVELLING and not _event.visible and _battle == null
+	if _speed_btn != null:
+		_speed_btn.visible = rolling
+	if not rolling or _companions != null or _guide != null or _field_guide != null or _options != null or _world.visible:
 		return
-	_day_timer -= delta
+	_day_timer -= delta * float(Settings.travel_speed)
 	if _day_timer > 0.0:
 		return
 	_day_timer = SECONDS_PER_DAY
@@ -869,10 +877,13 @@ func _refresh_outfitter() -> void:
 	if dests.size() > 1:
 		var drow := HBoxContainer.new()
 		drow.add_theme_constant_override("separation", 3)
+		var dhead := Rich.label("{i:cargo} Deliver to", 8)
+		dhead.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		drow.add_child(dhead)
 		for d in dests:
 			var mine: bool = crossing.destination() == String(d["id"])
 			var pay := "" if float(d["pay"]) == 1.0 else (" [color=#%s]x%s[/color]" % ["9fe39a" if float(d["pay"]) > 1.0 else "ff8a7a", str(d["pay"])])
-			var b := ClickRow.make("%s%s {i:day}%d%s" % ["[b]" if mine else "", crossing.map.name_of(String(d["to"])), int(d["days"]), pay + ("[/b]" if mine else "")], 8, 128)
+			var b := ClickRow.make("%s%s {i:day}%d%s" % ["[b]" if mine else "", crossing.map.name_of(String(d["to"])), int(d["days"]), pay + ("[/b]" if mine else "")], 8, 110)
 			b.disabled = mine
 			b.pressed.connect(func():
 				crossing.choose_destination(String(d["id"]))
@@ -1220,9 +1231,11 @@ func _refresh_hud() -> void:
 	var w := TrailLife.weather(crossing.weather)
 	var food_days := floorf(crossing.days_of(crossing.provisions, crossing.daily_provisions()))
 	var water_days := floorf(crossing.days_of(crossing.water, crossing.daily_water()))
-	Rich.set_text(_hud, "{i:%s} {i:day}%d  {i:food}%s  {i:water}%s  {i:coins}%d  {i:weight}%d  {i:haul}%d  {i:wagon}%s" % [
+	# Words on the two numbers that end a crossing. Pulling power lives on the road card, where
+	# it is compared with what the road needs.
+	Rich.set_text(_hud, "{i:%s} {i:day}%d  {i:food}[font_size=7]Food[/font_size] %s  {i:water}[font_size=7]Water[/font_size] %s  {i:coins}%d  {i:weight}%d  {i:wagon}%s" % [
 		w["icon"], crossing.day, _supply_text(crossing.provisions, food_days), _supply_text(crossing.water, water_days),
-		crossing.coins, roundi(crossing.load_weight()), roundi(crossing.hauling_available()),
+		crossing.coins, roundi(crossing.load_weight()),
 		_warn_text("%d%%" % crossing.wagon.integrity, crossing.wagon.integrity <= 25, crossing.wagon.integrity <= 50)])
 	var band := Camp.band(crossing.morale)
 	var hp := ("[color=#%s]{i:morale}%d[/color] " % [band[3], crossing.morale]) + (("{i:health}[color=#ff8a7a]%d[/color]" if crossing.health < 50 else "{i:health}%d") % crossing.health)
@@ -1380,13 +1393,11 @@ func _build_ui() -> void:
 	guide.pressed.connect(_open_guide)
 	Tips.attach(guide, func(): return "[b]Guide[/b]\nHow to play: the goal, food and water, roads and growing your team. Travel pauses while it's open.")
 	row.add_child(guide)
-	var speaker := _button("", 8)
-	speaker.icon = Rich.icon_tex("sound_off" if Sound.muted else "sound_on")
-	speaker.focus_mode = Control.FOCUS_NONE
-	speaker.pressed.connect(func():
-		speaker.icon = Rich.icon_tex("sound_off" if Sound.toggle_mute() else "sound_on"))
-	Tips.attach(speaker, func(): return "Sound and music on or off.")
-	row.add_child(speaker)
+	var menu := _button("Menu", 8)
+	menu.focus_mode = Control.FOCUS_NONE
+	menu.pressed.connect(_open_options)
+	Tips.attach(menu, func(): return "[b]Menu[/b] (Esc)\nMusic and sound volume, fullscreen, travel speed, and save and quit. Travel pauses while it's open.")
+	row.add_child(menu)
 	var book := _button("", 8)
 	book.icon = Rich.icon_tex("field_guide")
 	book.focus_mode = Control.FOCUS_NONE
@@ -1414,20 +1425,20 @@ func _build_ui() -> void:
 	_title = Rich.label("", 9)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(_title)
-	_tab_route = _button("", 9)
+	_tab_route = _button("Roads", 8)
 	_tab_route.icon = Rich.icon_tex("progress")
 	_tab_route.pressed.connect(_show_tab.bind("route"))
 	Tips.attach(_tab_route, func(): return "{i:progress} [b]Route[/b]: pick the next road.")
 	tabs.add_child(_tab_route)
-	_tab_trade = _button("", 9)
+	_tab_trade = _button("Shop", 8)
 	_tab_trade.icon = Rich.icon_tex("trade")
 	_tab_trade.pressed.connect(_show_tab.bind("trade"))
 	Tips.attach(_tab_trade, func(): return "{i:trade} [b]Trade[/b]: this stop's stall and the local rumor.")
 	tabs.add_child(_tab_trade)
-	_tab_wagon = _button("", 9)
+	_tab_wagon = _button("Camp", 8)
 	_tab_wagon.icon = Rich.icon_tex("wagon")
 	_tab_wagon.pressed.connect(_show_tab.bind("wagon"))
-	Tips.attach(_tab_wagon, func(): return "{i:wagon} [b]Wagon & cargo[/b]: haulers, cargo, rest and repairs.")
+	Tips.attach(_tab_wagon, func(): return "{i:wagon} [b]Camp and wagon[/b]: rest, hunt, forage, cook, repair, the healer, haulers and cargo.")
 	tabs.add_child(_tab_wagon)
 	col.add_child(tabs)
 
@@ -1531,6 +1542,18 @@ func _build_ui() -> void:
 	camp.add_child(_pantry_label)
 	_wagon_page.add_child(camp)
 	_ui.add_child(_panel)
+
+	# How fast the days go by, shown while the wagon rolls.
+	_speed_btn = _button("", 8)
+	_speed_btn.position = Vector2(10, 322)
+	_speed_btn.focus_mode = Control.FOCUS_NONE
+	_speed_btn.visible = false
+	_speed_btn.text = "Speed %dx" % Settings.travel_speed
+	_speed_btn.pressed.connect(func():
+		_speed_btn.text = "Speed %dx" % Settings.next_speed()
+		Settings.save())
+	Tips.attach(_speed_btn, func(): return "How fast the days pass on the road. Click to change (1x, 2x, 4x). Events and fights still stop the wagon.")
+	_ui.add_child(_speed_btn)
 
 	_log = PreviewHud.label("", 9)
 	_log.position = Vector2(10, 340)
@@ -1692,6 +1715,32 @@ func _button(text: String, size: int) -> Button:
 	return Ui.button(text, size)
 
 
+## The pause menu: options, and the way back to the title (it used to be a bare Esc).
+func _open_options() -> void:
+	if _options != null:
+		return
+	Tips.hide_from(self)
+	# Above everything, a fight included (which holds still while the menu is open).
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	if _battle != null:
+		_battle.process_mode = Node.PROCESS_MODE_DISABLED
+	_options = OptionsScreen.open(layer, true)
+	_options.closed.connect(func():
+		_options = null
+		layer.queue_free()
+		if _battle != null and is_instance_valid(_battle):
+			_battle.process_mode = Node.PROCESS_MODE_INHERIT
+		if _speed_btn != null:
+			_speed_btn.text = "Speed %dx" % Settings.travel_speed)
+	_options.quit_to_title.connect(_to_title)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		_to_title()
+		get_viewport().set_input_as_handled()
+		_open_options()
+	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F11:
+		Settings.fullscreen = not Settings.fullscreen
+		Settings.save()
