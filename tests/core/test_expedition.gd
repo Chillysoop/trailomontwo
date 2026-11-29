@@ -64,6 +64,7 @@ func test_running_out_of_food_and_water_fails_the_crossing() -> void:
 
 func test_overloaded_wagon_is_blocked_on_steep_ground() -> void:
 	var e := _fresh()
+	e.haulers.clear()
 	e.cargo.append({"name": "Iron rails", "weight": 200.0})
 	var f := e.forecast(_seg("cogspire", "westwatch"))
 	check_eq(f["hauling"], Hauling.Result.BLOCKED)
@@ -72,7 +73,8 @@ func test_overloaded_wagon_is_blocked_on_steep_ground() -> void:
 
 func test_pushing_takes_longer() -> void:
 	var e := _fresh()
-	e.cargo.append({"name": "Spare wheels", "weight": 120.0})
+	e.haulers.clear()
+	e.cargo = [{"name": "Spare wheels", "weight": 120.0}]
 	var seg := _seg("eastgate", "ridge_fork")
 	var f := e.forecast(seg)
 	check_eq(f["hauling"], Hauling.Result.PUSH)
