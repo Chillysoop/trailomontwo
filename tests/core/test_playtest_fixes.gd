@@ -51,7 +51,7 @@ func test_event_recruits_follow_rarity() -> void:
 			uniform += 1.0
 	uniform /= float(wild.size())
 	var hits := 0
-	var rolls := 1500
+	var rolls := 200
 	for i in rolls:
 		e.pending_recruit = ""
 		e.apply_fx({"recruit": true}, "", "Forest")

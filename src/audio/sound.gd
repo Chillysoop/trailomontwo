@@ -58,7 +58,7 @@ static func music(track: String) -> void:
 	p.ready.connect(func():
 		p.play()
 		var t := p.create_tween()
-		t.tween_property(p, "volume_db", -80.0 if muted else MUSIC_DB, FADE))
+		t.tween_property(p, "volume_db", _music_db(), FADE))
 	if old != null and is_instance_valid(old):
 		var t2 := old.create_tween()
 		t2.tween_property(old, "volume_db", -40.0, FADE)
@@ -83,7 +83,7 @@ static func sfx(name: String) -> void:
 
 static func _play(stream: AudioStream, db: float, pitch: float) -> void:
 	var root := _root()
-	if root == null or muted:
+	if root == null or muted or Settings.sfx <= 0:
 		return
 	if _voices.is_empty() or not is_instance_valid(_voices[0]):
 		_voices.clear()
@@ -94,7 +94,7 @@ static func _play(stream: AudioStream, db: float, pitch: float) -> void:
 	var v := _voices[_next_voice % _voices.size()]
 	_next_voice += 1
 	v.stream = stream
-	v.volume_db = db
+	v.volume_db = db + Settings.db(Settings.sfx)
 	v.pitch_scale = pitch
 	if v.is_inside_tree():
 		v.play()
@@ -105,5 +105,15 @@ static func _play(stream: AudioStream, db: float, pitch: float) -> void:
 static func toggle_mute() -> bool:
 	muted = not muted
 	if _music != null and is_instance_valid(_music):
-		_music.volume_db = -80.0 if muted else MUSIC_DB
+		_music.volume_db = _music_db()
 	return muted
+
+
+static func _music_db() -> float:
+	return -80.0 if muted or Settings.music <= 0 else MUSIC_DB + Settings.db(Settings.music)
+
+
+## The options changed: bring the music to its new level.
+static func refresh_volume() -> void:
+	if _music != null and is_instance_valid(_music):
+		_music.volume_db = _music_db()
