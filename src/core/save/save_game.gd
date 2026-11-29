@@ -25,7 +25,7 @@ const CARRY := ["roster", "stored", "levels", "xp", "kits", "boosts", "known", "
 	"memory", "lineup", "items", "item_slots", "techniques", "light_dust", "dark_dust", "dust_used", "coins",
 	"map", "seen", "encountered", "met_in", "lures", "fresh_start", "score_history", "nicknames", "seals",
 	"upgrades", "family_stage", "family_trust", "flares", "caught", "glints", "lead", "tempers", "quirks", "eggs", "rival_record", "starter",
-	"pantry", "known_plants", "background"]
+	"pantry", "known_plants", "background", "haulers", "harness_chosen"]
 
 ## The save picked on the title screen for the crossing being played ("" = none, e.g. tests).
 static var current_slot := ""
@@ -152,10 +152,15 @@ static func next_crossing(caravan_data: Dictionary, rng_seed := -1, crossing_no 
 	for id in e.roster + e.stored:
 		e.fatigue[id] = 0.0
 		e.creature_hp[id] = e.max_hp(id)
-	e.haulers.clear()
-	for id in e.roster:
-		if e.can_haul(id) and e.haulers.size() < 2:
-			e.haulers.append(id)
+	# Once the player has picked who pulls, that choice stands from crossing to crossing.
+	# Until then the first two that can haul are harnessed for them.
+	if e.harness_chosen:
+		e.haulers.assign(e.haulers.filter(func(id): return e.roster.has(id) and e.can_haul(id)))
+	else:
+		e.haulers.clear()
+		for id in e.roster:
+			if e.can_haul(id) and e.haulers.size() < 2:
+				e.haulers.append(id)
 	e.pending_recruit = ""
 	e.tidy_lineup()
 	# Coins carry over. A caravan that spent everything still gets a small grubstake, or it

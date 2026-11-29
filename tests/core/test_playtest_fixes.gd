@@ -180,3 +180,61 @@ func test_a_fight_can_be_given_up() -> void:
 	b.step()
 	b.concede()
 	check_eq(b.outcome, Battle.Outcome.DEFEAT, "giving up is a defeat")
+
+
+# ---------- haulers ----------
+
+func test_tired_haulers_show_what_it_costs_them() -> void:
+	var e := Expedition.new_default(5)
+	var id: String = e.roster[0]
+	e.fatigue[id] = 0.0
+	check_eq(e.tired_penalty(id), 0.0)
+	e.fatigue[id] = 100.0
+	check_near(e.tired_penalty(id), Battle.FATIGUE_PENALTY, 0.0001, "the same share the battle takes off")
+
+
+func test_the_harness_choice_carries_to_the_next_crossing() -> void:
+	var e := Expedition.new_default(5)
+	var hauler := ""
+	for id in e.roster:
+		if e.can_haul(id) and e.haulers.has(id):
+			hauler = id
+			break
+	if hauler == "":
+		return
+	check(not e.harness_chosen, "nothing chosen yet")
+	var auto := SaveGame.next_crossing(SaveGame.caravan(e), 2)
+	check(auto.haulers.size() > 0, "until the player chooses, haulers are harnessed for them")
+	e.toggle_hauler(hauler)
+	check(e.harness_chosen, "unhitching by hand is a choice")
+	var kept := e.haulers.duplicate()
+	var n := SaveGame.next_crossing(SaveGame.caravan(e), 2)
+	check(not n.haulers.has(hauler), "the one you unhitched stays unhitched")
+	check_eq(n.haulers.size(), kept.size(), "and the rest stay in harness")
+	n.pending_recruit = ""
+	for s in Species.DATA:
+		if not n.roster.has(s) and not n.stored.has(s) and not Species.is_boss(s) and n.can_haul(s):
+			n.pending_recruit = s
+			break
+	if n.pending_recruit != "" and n.roster.size() < Expedition.TEAM_MAX:
+		var who := n.pending_recruit
+		n.recruit()
+		check(not n.haulers.has(who), "newcomers aren't harnessed behind your back")
+
+
+func test_wild_packs_grow_more_slowly_than_guardians() -> void:
+	var e := Expedition.new_game("mossmole", 3)
+	e.fresh_start = false
+	e.set_crossing(3)
+	check_eq(e.wild_ease(), 1.0, "early wild packs are at full strength")
+	e.set_crossing(9)
+	check_eq(e.wild_ease(), Expedition.WILD_EASE_MIN, "late wild packs are eased")
+	e.pending_encounter = {"pack": e.guardian_pack(), "scale": 1.0, "guardian": true}
+	var guardian := e.enemy_scale()
+	e.pending_encounter = {"pack": e.guardian_pack(), "scale": 1.0, "guardian": false}
+	check(e.enemy_scale() < guardian, "a wild pack is weaker than a guardian of the same base strength")
+	var last := 1.0
+	for c in range(1, 13):
+		e.set_crossing(c)
+		check(e.wild_ease() <= last, "the easing never reverses (crossing %d)" % c)
+		last = e.wild_ease()

@@ -379,7 +379,7 @@ const GUARDIANS := [
 		"front": ["platygator", "", "goosetoise"], "back": ["ospreyfox", "", "minktrout"]},
 	{"id": "mirewyrm", "title": "The Mirewyrm", "terrains": [], "min_risk": 1, "boss": "mirewyrm",
 		"text": "Bubbles rise all across the bog. A salamander longer than the wagon train lifts its frilled head out of the muck, gills dripping slime.",
-		"front": ["buffotoad", "", "beaverback"], "back": ["skipnewt", "", "viperweasel"]},
+		"front": ["buffotoad", "", "beaverback"], "back": ["", "skipnewt", ""]},
 	{"id": "condorgon", "title": "The Condorgon", "terrains": [], "min_risk": 1, "boss": "condorgon",
 		"text": "A shadow swallows the whole pass. A mammoth on vast condor wings lands on the ridge ahead, and its tusks scrape the rock.",
 		"front": ["kodiram", "", "chamoise"], "back": ["", "hyrahawk", ""]},
