@@ -1048,6 +1048,11 @@ var pending_encounter := {}
 ## The guardian battle on the last stretch to Westwatch. Tests can switch it off.
 var guardian_enabled := true
 var guardian_faced := false
+## Times this crossing's guardian has beaten you. Each fight wears it down (GUARDIAN_WEAR).
+var guardian_losses := 0
+## Each loss leaves the guardian this much weaker, up to GUARDIAN_WEAR_MAX losses.
+const GUARDIAN_WEAR := 0.06
+const GUARDIAN_WEAR_MAX := 4
 ## Wild battle chance per travel day, plus this much per risk level. At most one per trip.
 const BATTLE_CHANCE := 0.10
 const BATTLE_RISK_CHANCE := 0.07
@@ -2646,8 +2651,9 @@ func encounter_choices() -> Array:
 	var out: Array = [{"id": "fight", "label": "Fight", "safe": false, "helper": "", "odds": {}}]
 	if bool(pending_encounter["guardian"]):
 		# The finale: fight, pay the long toll road around, or gamble on the rapids.
+		var t := toll_terms()
 		out.append({"id": "toll", "label": "Take the toll road around", "safe": true, "helper": "", "odds": {},
-			"cost": finale_toll(), "days": FINALE_TOLL_DAYS, "affordable": coins >= finale_toll()})
+			"cost": t["coins"], "days": t["days"], "affordable": true})
 		var r := _rapids_check()
 		out.append({"id": "rapids", "label": "Run the rapids", "safe": false, "helper": r["helper"], "odds": r["odds"], "assists": r["assists"]})
 	else:
@@ -2655,7 +2661,7 @@ func encounter_choices() -> Array:
 		var score := Species.capability(helper, "scout") * TrailEvents.RANK_SCORE if helper != "" else 0
 		out.append({"id": "slip", "label": "Slip past quietly", "safe": false, "helper": helper,
 			"odds": CheckOdds.for_scores(score, SLIP_DIFFICULTY)})
-		out.append({"id": "bribe", "label": "Throw them food (%d food)" % BRIBE_FOOD, "safe": true, "helper": "", "odds": {}})
+		out.append({"id": "bribe", "label": "Throw them food (%d food)" % BRIBE_FOOD, "safe": true, "helper": "", "odds": {}, "affordable": provisions >= BRIBE_FOOD})
 		if flares > 0:
 			out.append({"id": "flare", "label": "Light a flare", "safe": true, "helper": "", "odds": {}})
 	return out
@@ -2668,15 +2674,17 @@ func resolve_encounter(choice_id: String, roll := -1) -> Dictionary:
 		return {}
 	match choice_id:
 		"toll":
-			var toll := finale_toll()
-			if coins < toll:
-				return {}
-			coins -= toll
+			var terms := toll_terms()
+			coins -= int(terms["coins"])
 			pending_encounter = {}
-			for i in FINALE_TOLL_DAYS:
+			for i in int(terms["days"]):
 				journal.append(spend_day(true))
+				if state == State.FAILED:
+					break
 			finale = "toll"
-			var t := "You pay %d coins at the gate and take the long road around. Two slow days, but the guardian never sees you." % toll
+			var t := "You pay %d coins at the gate and take the long road around. Two slow days, but the guardian never sees you." % int(terms["coins"])
+			if int(terms["days"]) > FINALE_TOLL_DAYS:
+				t = "You hand over your last %d coins and work off the rest at the gatehouse: %d long days, but the guardian never sees you." % [int(terms["coins"]), int(terms["days"])]
 			note("toll", "Paid the toll road around the guardian.")
 			journal.append(t)
 			return {"outcome": "success", "text": t, "fight": false, "ambush": false}
@@ -2715,7 +2723,9 @@ func resolve_encounter(choice_id: String, roll := -1) -> Dictionary:
 			journal.append(t)
 			return {"outcome": "success", "text": t, "fight": false, "ambush": false}
 		"bribe":
-			provisions = maxf(0.0, provisions - BRIBE_FOOD)
+			if provisions < BRIBE_FOOD:
+				return {}
+			provisions -= BRIBE_FOOD
 			pending_encounter = {}
 			var t := "They snatch the food and melt back into the wild."
 			journal.append(t)
@@ -2749,6 +2759,17 @@ const RAPIDS_DIFFICULTY := 9
 ## The toll road around the guardian: steep, and steeper each crossing.
 func finale_toll() -> int:
 	return 30 + 6 * crossing_no
+
+
+## What the toll road costs right now. Short of coins, you pay what you have and work off
+## the rest at the gatehouse (a day per TOLL_WORK_COINS), so being broke is never a dead end.
+const TOLL_WORK_COINS := 12
+
+
+func toll_terms() -> Dictionary:
+	var toll := finale_toll()
+	var paid := mini(maxi(0, coins), toll)
+	return {"coins": paid, "days": FINALE_TOLL_DAYS + ceili(float(toll - paid) / float(TOLL_WORK_COINS))}
 
 
 ## Running the rapids: a Float check, with Steady and Scout assists, harder each crossing.
@@ -2802,7 +2823,10 @@ func _growths() -> Dictionary:
 func enemy_scale() -> float:
 	var base := float(pending_encounter.get("scale", 1.0))
 	var e := expected_level()
-	return base * crossing_factor() * (1.0 + LEVEL_SCALE * (e - 1.0)) * Leveling.growth(roundi(e)) * small_team_factor()
+	var worn := 1.0
+	if bool(pending_encounter.get("guardian", false)):
+		worn -= GUARDIAN_WEAR * float(mini(guardian_losses, GUARDIAN_WEAR_MAX))
+	return base * crossing_factor() * (1.0 + LEVEL_SCALE * (e - 1.0)) * Leveling.growth(roundi(e)) * small_team_factor() * worn
 
 
 ## The team's average level that a steady player has reached at this crossing (from bot
@@ -2992,9 +3016,46 @@ func finish_battle(battle: Battle) -> Array[String]:
 		journal.append(t)
 		apply_fx({"days": Obstacles.DETOUR_DAYS})
 	elif guardian and outcome != Battle.Outcome.VICTORY and not trip.is_empty():
+		var hints := guardian_loss_hints(pack)
+		guardian_losses += 1
 		lines.append(_turned_back())
 		journal.append(lines[-1])
+		lines.append_array(hints)
+		if guardian_losses <= GUARDIAN_WEAR_MAX:
+			lines.append("It took wounds too: next time it fights %d%% weaker." % roundi(GUARDIAN_WEAR * 100.0 * guardian_losses))
 	return lines
+
+
+## Why a guardian fight went wrong, as tips for the next try (at most three).
+func guardian_loss_hints(pack: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var ids: Array = []
+	var total := 0.0
+	for cell in lineup:
+		ids.append(lineup[cell])
+		total += level(lineup[cell])
+	var avg := total / maxf(1.0, float(ids.size()))
+	var boss := String(pack.get("boss", ""))
+	if boss != "":
+		var their := String(Species.info(boss).get("type", ""))
+		var hurt: Array[String] = []
+		for id in ids:
+			var mine := String(Species.info(id).get("type", ""))
+			if CombatData.CHART.get(their, ["", ""])[0] == mine:
+				hurt.append(display_name(id))
+		var beats := ""
+		for t in CombatData.CHART:
+			if CombatData.CHART[t][0] == their:
+				beats = t
+		if not hurt.is_empty():
+			out.append("Tip: %s is %s, strong against %s. %s Trailomon hit it hard." % [Species.info(boss)["name"], their, ", ".join(hurt), beats])
+		elif beats != "":
+			out.append("Tip: %s is %s. %s Trailomon hit it hard." % [Species.info(boss)["name"], their, beats])
+	if avg < expected_level() - 1.0:
+		out.append("Tip: your team (Lv %.0f) is behind this crossing's usual Lv %.0f. Every level helps: fight on the roads back." % [avg, expected_level()])
+	if slotted_items().is_empty() and items.values().any(func(n): return int(n) > 0):
+		out.append("Tip: you fought without battle items. Slot them on the lineup screen.")
+	return out.slice(0, 3)
 
 
 ## The guardian still holds the road: the wagon falls back to the stop it came from, and the
